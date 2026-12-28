@@ -14,9 +14,10 @@ export async function uploadEventLogo(file, apiBase) {
   if (!response.ok) throw new Error(data.message || 'No se pudo subir el logo. Intenta nuevamente.');
   return data;
 }
-export default function EventLogoField() {
+export default function EventLogoField({ onPreview }) {
   const [preview, setPreview] = useState(''), [error, setError] = useState('');
   const input = useRef(null), reader = useRef(null);
+  useEffect(() => { onPreview?.(preview); }, [preview, onPreview]);
   useEffect(() => {
     const form = input.current?.form;
     const reset = () => { reader.current?.abort(); setPreview(''); setError(''); };

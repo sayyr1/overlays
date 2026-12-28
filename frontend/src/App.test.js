@@ -9,7 +9,8 @@ test('el logo subido se guarda en el evento nuevo y puede usarse en sus overlays
   const original = global.fetch;
   global.fetch = jest.fn(async (url, options) => url.endsWith('/tournaments') && options?.method === 'POST' ? { ok: true, status: 201, json: async () => ({ tournament: { _id: 'new', name: 'Copa nueva' }, overlayUrl: '/overlay/programa?token=test' }) } : original(url, options));
   render(<App />);
-  const name = await screen.findByLabelText('Nombre de la transmisión');
+  fireEvent.click(await screen.findByRole('button', { name: '+ Crear evento' }));
+  const name = screen.getByLabelText('Nombre del evento');
   fireEvent.change(name, { target: { value: 'Copa nueva' } });
   fireEvent.submit(name.closest('form'));
   await waitFor(() => expect(global.fetch.mock.calls.some(([url, options]) => url.endsWith('/tournaments') && options?.method === 'POST')).toBe(true));
@@ -20,13 +21,14 @@ test('el logo subido se guarda en el evento nuevo y puede usarse en sus overlays
 test('si falla la carga del logo, conserva el formulario y permite reintentar sin crear el evento', async () => {
   jest.spyOn(eventLogo, 'uploadEventLogo').mockRejectedValue(new Error('No se pudo subir el logo'));
   render(<App />);
-  const name = await screen.findByLabelText('Nombre de la transmisión');
+  fireEvent.click(await screen.findByRole('button', { name: '+ Crear evento' }));
+  const name = screen.getByLabelText('Nombre del evento');
   fireEvent.change(name, { target: { value: 'Mi campeonato' } });
   fireEvent.submit(name.closest('form'));
   expect(await screen.findByText('No se pudo subir el logo')).toBeInTheDocument();
   expect(name).toHaveValue('Mi campeonato');
   expect(global.fetch.mock.calls.some(([url, options]) => url.endsWith('/tournaments') && options?.method === 'POST')).toBe(false);
-  expect(within(name.closest('form')).getByRole('button', { name: 'Guardar' })).toBeEnabled();
+  expect(within(name.closest('form')).getByRole('button', { name: 'Crear evento' })).toBeEnabled();
 });
 
 beforeEach(() => {
@@ -358,3 +360,12 @@ test('el panel deportivo recibe los cambios hechos desde otro dispositivo', asyn
   home = 1;
   expect(await screen.findByRole('button', { name: /^Abrir partido. Local 1/ }, { timeout: 4500 })).toBeInTheDocument();
 }, 10000);
+
+test('el menú Eventos cierra el formulario de evento nuevo', async () => {
+  render(<App />);
+  fireEvent.click(await screen.findByRole('button', { name: '+ Crear evento' }));
+  expect(screen.getByLabelText('Nombre del evento')).toBeInTheDocument();
+  fireEvent.click(within(document.querySelector('.ws-nav')).getByRole('button', { name: 'Eventos' }));
+  expect(screen.queryByLabelText('Nombre del evento')).toBeNull();
+  expect(await screen.findByText('Copa de prueba')).toBeInTheDocument();
+});

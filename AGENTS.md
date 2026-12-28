@@ -57,8 +57,8 @@ docs/                     Guías y auditoría
 
 ## Funcionalidades
 
-- **Eventos:** cuatro modos, logo, colores y borrado con confirmación.
-- **Fútbol:** marcador, reloj, períodos, tarjetas, estadísticas, alineaciones, escenas rápidas, cola de gráficos, historial y deshacer.
+- **Eventos:** cuatro modos, creación con el primer partido (`EventCreator`), logo, colores y borrado con confirmación.
+- **Fútbol:** marcador, reloj, períodos, tarjetas, estadísticas, alineaciones y árbitros (`MatchSheet`), escenas rápidas, cola de gráficos, historial y deshacer.
 - **Eventos generales:** hasta 30 gráficos guardados, incluida la cuenta regresiva.
 - **Bibliotecas:** equipos, auspiciantes, media y presets, compartidos entre eventos.
 - **Media:** 16 capas de imagen o video por evento.

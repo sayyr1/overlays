@@ -1,10 +1,5 @@
 import React, { useEffect, useState } from 'react';
 import TeamBadge from './TeamBadge';
-export function TeamSelection({ api }) {
-  const [teams, setTeams] = useState([]), [error, setError] = useState('');
-  useEffect(() => { let alive = true; api('/teams').then(data => { if (alive) setTeams(data.filter(team => team.active !== false)); }).catch(e => { if (alive) setError(e.message); }); return () => { alive = false; }; }, [api]);
-  return <details className="team-create-selection"><summary>Elegir equipos de la biblioteca (opcional)</summary><p>Puedes agregar más equipos después desde la configuración del evento.</p>{error && <p role="alert">{error}</p>}<div className="brand-choice-list">{teams.map(team => <label key={team._id} className="team-create-choice"><input type="checkbox" name="teamIds" value={team._id} /><TeamBadge team={team} /><span>{team.name}</span></label>)}</div>{!teams.length && !error && <p>Crea primero tus equipos en la sección Equipos.</p>}</details>;
-}
 export function TeamLibrary({ api, apiBase, onSaved }) {
   const [teams, setTeams] = useState([]), [editor, setEditor] = useState(null), [search, setSearch] = useState(''), [error, setError] = useState(''), [busy, setBusy] = useState(false), [loading, setLoading] = useState(true), [preview, setPreview] = useState(null);
   const refresh = () => api('/teams').then(setTeams);

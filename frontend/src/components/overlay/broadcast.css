@@ -1,4 +1,4 @@
-﻿/* Broadcast package. Fixed 1080p canvas, independent from operator UI styles. */
+/* Broadcast package. Fixed 1080p canvas, independent from operator UI styles. */
 .tv-overlay-root {
   --ink: var(--background, #101c2a);
   --paper: #f4f6f8;

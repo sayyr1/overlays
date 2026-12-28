@@ -1,5 +1,4 @@
 import React, { useState } from 'react';
-import EventLogoField from './EventLogoField';
 
 const types = { opening: 'Inicio', break: 'Pausa', ending: 'Cierre', countdown: 'Cuenta regresiva', speaker: 'Nombre e invitado', topic: 'Tema', location: 'Ubicación', social: 'Redes y contacto', announcement: 'Aviso' };
 const layerFor = type => ['opening', 'break', 'ending', 'countdown'].includes(type) ? 'main' : type === 'announcement' ? 'temporary' : 'lower';
@@ -86,12 +85,3 @@ export function BroadcastEditor({ tournament, api, onSaved, onCreated }) {
   </section>;
 }
 
-export function TransmissionFields() {
-  return <>
-    <label>Tipo de transmisión<select name="mode" defaultValue="sports"><option value="sports">Deportes</option><option value="presentation">Presentación / entrevista</option><option value="irl">IRL / en exteriores</option><option value="general">General</option></select></label>
-    <label>Nombre de la transmisión<input name="name" maxLength={120} required /></label>
-    <label>Edición o temporada<input name="season" placeholder="Opcional" /></label>
-    <label>Nombre del enlace<input name="slug" placeholder="Opcional" /></label>
-    <EventLogoField />
-  </>;
-}

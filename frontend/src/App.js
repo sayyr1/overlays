@@ -1,4 +1,7 @@
-import { TeamLibrary, EventTeams, TeamSelection } from './components/overlay/TeamWorkspace';
+import { TeamLibrary, EventTeams } from './components/overlay/TeamWorkspace';
+import EventCreator from './components/workspace/EventCreator';
+import MatchSheet from './components/workspace/MatchSheet';
+import { eventThemes } from './utils/eventThemes';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Pusher from "pusher-js";
 import "./App.css";
@@ -15,7 +18,7 @@ import OverlayComposition from "./components/overlay/OverlayComposition";
 import ResponsivePreview from './components/overlay/ResponsivePreview';
 import ProductionConsole from './components/console/ProductionConsole';
 import PlayerSheet from './components/console/PlayerSheet';
-import { BroadcastControls, BroadcastEditor, TransmissionFields } from "./components/overlay/BroadcastStudio";
+import { BroadcastControls, BroadcastEditor } from "./components/overlay/BroadcastStudio";
 import WorkspaceShell from './components/workspace/WorkspaceShell';
 import './components/console/tokens.css';
 import './components/workspace/workspace.css';
@@ -397,11 +400,10 @@ function Dashboard({ admin, setAdmin }) {
   const [deleteConfirmation, setDeleteConfirmation] = useState('');
   const [deleteBusy, setDeleteBusy] = useState(false);
   const [creatingEvent, setCreatingEvent] = useState(false);
-  const [createEventError, setCreateEventError] = useState('');
-  const createEventLock = useRef(false);
   const [deleteError, setDeleteError] = useState('');
   const [broadcastBusy, setBroadcastBusy] = useState(false);
   const [createdLink, setCreatedLink] = useState('');
+  const [createdEvent, setCreatedEvent] = useState(null);
   const loadSequence = useRef(0);
   const tabsRef = useRef(null);
   // On a phone the open tab may be outside the visible strip.
@@ -636,34 +638,15 @@ function Dashboard({ admin, setAdmin }) {
       say(error.message);
     }
   };
-  const createTournament = async (e) => {
-    e.preventDefault();
-    if (createEventLock.current) return;
-    const element = e.currentTarget;
-    const form = new FormData(element);
-    createEventLock.current = true; setCreatingEvent(true); setCreateEventError('');
-    try {
-      const logo = await uploadEventLogo(form.get('eventLogo'), API);
-      const result = await api("/tournaments", {
-        method: "POST",
-        body: JSON.stringify({
-          name: form.get("name"),
-          mode: form.get("mode") || 'sports',
-          season: form.get("season"),
-          slug: form.get("slug"),
-          teamIds: form.getAll('teamIds'),
-          logo,
-        }),
-      });
-      element.reset();
-      setSelectedId(result.tournament._id);
-      setTab('setup');
-      setCreatedLink(`${window.location.origin}${result.overlayUrl}`);
-      await load();
-      say("Evento creado. Envíalo a la salida de OBS cuando esté listo.");
-    } catch (err) {
-      setCreateEventError(err.message);
-    } finally { createEventLock.current = false; setCreatingEvent(false); }
+  const eventCreated = async ({ tournament, overlayUrl, match, warning }) => {
+    setCreatingEvent(false);
+    setSelectedId(tournament._id);
+    setSetupSection(match || (tournament.mode || 'sports') !== 'sports' ? 'production' : 'teams');
+    setTab('setup');
+    setCreatedLink(`${window.location.origin}${overlayUrl}`);
+    setCreatedEvent({ id: tournament._id, name: tournament.name, match });
+    await load();
+    say(warning || 'Evento creado. Envíalo a la salida de OBS cuando esté listo.');
   };
   const deleteTournament = async () => {
     if (deleteBusy || deleteConfirmation.trim() !== selected.name) return;
@@ -793,17 +776,17 @@ function Dashboard({ admin, setAdmin }) {
     return () => window.removeEventListener("keydown", handler);
   });
   const logout = async () => { await api('/auth/logout', { method: 'POST' }); setAdmin(null); };
-  const shell = { admin, notice, online: apiOnline, onNavigate: setTab, onLogout: logout };
+  const shell = { admin, notice, online: apiOnline, onNavigate: next => { setCreatingEvent(false); setTab(next); }, onLogout: logout };
   if (tab === 'teams' || tab === 'sponsors' || tab === 'events' || !selected) {
     const section = ['teams', 'sponsors'].includes(tab) ? tab : 'events';
+    const creating = section === 'events' && creatingEvent;
     return (
-      <WorkspaceShell {...shell} section={section} title={{ teams: 'Equipos', sponsors: 'Auspiciantes', events: 'Eventos' }[section]}>
-        {section === 'teams' ? <TeamLibrary api={api} apiBase={API} onSaved={load} /> : section === 'sponsors' ? <SponsorLibrary api={api} apiBase={API} onSaved={load} /> : <>
-          <p className="ws-lead">Abre el control para emitir, o configura el evento antes de la transmisión.</p>
-          <details className="event-create" open={!tournaments.length || undefined}><summary>+ Crear evento o campeonato</summary><Config title="Nuevo evento" onSubmit={createTournament} busy={creatingEvent} error={createEventError}><TransmissionFields /><TeamSelection api={api} /></Config></details>
+      <WorkspaceShell {...shell} section={section} title={creating ? 'Nuevo evento' : { teams: 'Equipos', sponsors: 'Auspiciantes', events: 'Eventos' }[section]}>
+        {section === 'teams' ? <TeamLibrary api={api} apiBase={API} onSaved={load} /> : section === 'sponsors' ? <SponsorLibrary api={api} apiBase={API} onSaved={load} /> : creating ? <EventCreator api={api} apiBase={API} onCreated={eventCreated} onCancel={() => setCreatingEvent(false)} /> : <>
+          <div className="ws-lead-row"><p className="ws-lead">Abre el control para emitir, o configura el evento antes de la transmisión.</p>{tournaments.length > 0 && <button onClick={() => setCreatingEvent(true)}>+ Crear evento</button>}</div>
           {tournaments.length ? <div className="event-card-grid">{tournaments.map(event => <article className="event-card" key={event._id}>
             <div className="event-card-heading"><span className="brand-avatar">{event.logo?.secureUrl ? <img src={event.logo.secureUrl} alt="" /> : <span>{event.name.slice(0, 2).toUpperCase()}</span>}</span><div><h2>{event.name}</h2><p>{[modeNames[event.mode] || modeNames.sports, event.season].filter(Boolean).join(' · ')}</p></div></div>
-            <div className="event-card-actions"><button onClick={() => { setSelectedId(event._id); setTab('live'); }}>Control en vivo</button><button className="outline" onClick={() => { setSelectedId(event._id); setTab('setup'); }}>Configurar evento</button></div></article>)}</div> : <div className="brand-empty"><h3>Crea tu primer evento</h3><p>Puedes preparar tus marcas en Auspiciantes antes de organizar una transmisión.</p></div>}
+            <div className="event-card-actions"><button onClick={() => { setSelectedId(event._id); setTab('live'); }}>Control en vivo</button><button className="outline" onClick={() => { setSelectedId(event._id); setTab('setup'); }}>Configurar evento</button></div></article>)}</div> : <div className="brand-empty"><h3>Crea tu primer evento</h3><p>Un partido, un campeonato, una entrevista o una transmisión en exteriores.</p><button onClick={() => setCreatingEvent(true)}>+ Crear evento</button></div>}
         </>}
       </WorkspaceShell>
     );
@@ -834,6 +817,10 @@ function Dashboard({ admin, setAdmin }) {
     <>
       <WorkspaceShell {...shell} section={tab} title={selected.name} detail={general ? 'Preparación de la transmisión' : 'Preparación del partido'} event={selected} tournaments={tournaments} received={Boolean(snapshot)} onSelectEvent={setSelectedId} onCopyOutput={copyUrl} onCopyRemote={copyRemoteUrl}>
         {createdLink && <section className="ws-menu is-link" aria-label="Enlace de la nueva transmisión">
+          {createdEvent?.id === selected._id && <div className="ws-created">
+            <div><h2>{createdEvent.name} está creado</h2><p>{createdEvent.match ? `${createdEvent.match}: el marcador ya está preparado. Revisa abajo la alineación y los árbitros.` : general ? 'Completa abajo los textos de tus gráficos.' : 'Agrega los equipos y crea el partido para usar el marcador.'}</p></div>
+            {(createdEvent.match || general) && <button onClick={() => setTab('live')}>Abrir Control en vivo</button>}
+          </div>}
           <strong>Enlace permanente de OBS, el mismo para todos tus eventos</strong>
           <input aria-label="Enlace OBS" readOnly value={createdLink} onFocus={event => event.target.select()} />
           <button className="outline" onClick={async () => { try { await navigator.clipboard.writeText(createdLink); say('Enlace copiado.'); } catch { say('Selecciona el enlace y cópialo manualmente.'); } }}>Copiar enlace</button>
@@ -880,6 +867,7 @@ function Dashboard({ admin, setAdmin }) {
                 </button>
               )}
             />
+            <MatchSheet key={selected.activeMatch?._id || 'none'} match={matches.find(item => item._id === selected.activeMatch?._id)} players={players} api={api} onSaved={load} say={say} />
             </>}
             </section>
             <details className="event-danger-zone"><summary>Eliminar este evento</summary><p>Se eliminarán los partidos e historial del evento. Tus equipos, jugadores, auspiciantes y archivos compartidos se conservan en sus bibliotecas.</p><button className="outline danger-link" onClick={() => { setDeleteOpen(true); setDeleteConfirmation(''); setDeleteError(''); }}>Eliminar {selected.name}</button></details>
@@ -891,14 +879,13 @@ function Dashboard({ admin, setAdmin }) {
   );
 }
 
-function Config({ title, children, onSubmit, busy = false, error = '' }) {
+function Config({ title, children, onSubmit }) {
   return (
     <section className="resource">
       <h2>{title}</h2>
       <form onSubmit={onSubmit}>
-        <fieldset className="config-fields" disabled={busy}>{children}
-        {error && <p className="brand-error" role="alert">{error}</p>}
-        <button>{busy ? 'Guardando…' : 'Guardar'}</button></fieldset>
+        <fieldset className="config-fields">{children}
+        <button>Guardar</button></fieldset>
       </form>
     </section>
   );
@@ -922,21 +909,9 @@ function Records({ title, items, text, action }) {
 }
 
 function ThemeManager({ tournament, onSaved, say }) {
-  const defaults = {
-    primary: "#0B2E59",
-    secondary: "#FFFFFF",
-    accent: "#F2B705",
-    text: "#FFFFFF",
-    background: "#071727",
-  };
-  const [colors, setColors] = useState({ ...defaults, ...(tournament.colors || {}) });
+  const [colors, setColors] = useState({ ...eventThemes[0][1], ...(tournament.colors || {}) });
   const [logo, setLogo] = useState(tournament.logo || null);
   const [logoFile, setLogoFile] = useState(null);
-  const presets = [
-    ["Nocturno", { primary: "#0B2E59", secondary: "#FFFFFF", accent: "#F2B705", text: "#FFFFFF", background: "#071727" }],
-    ["Cancha", { primary: "#123D2A", secondary: "#FFFFFF", accent: "#E7C14A", text: "#FFFFFF", background: "#081C14" }],
-    ["Clásico", { primary: "#24164E", secondary: "#FFFFFF", accent: "#E93E52", text: "#FFFFFF", background: "#130D29" }],
-  ];
   const uploadLogo = async () => logoFile ? uploadEventLogo(logoFile, API) : logo;
   const save = async (event) => {
     event.preventDefault();
@@ -962,7 +937,7 @@ function ThemeManager({ tournament, onSaved, say }) {
         {(!tournament.mode || tournament.mode === 'sports') && <a className="football-gallery-link" href="/football-preview.html" target="_blank" rel="noreferrer">Ver diseños de fútbol</a>}
       </div>
       <div className="theme-presets" aria-label="Temas rápidos">
-        {presets.map(([name, value]) => (
+        {eventThemes.map(([name, value]) => (
           <button key={name} className="outline" type="button" onClick={() => setColors(value)}>
             <i style={{ background: value.primary, borderColor: value.accent }} /> {name}
           </button>

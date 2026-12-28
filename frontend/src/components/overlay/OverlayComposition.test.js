@@ -41,7 +41,7 @@ test.each(['alineacion_local', 'formacion_local', 'alineacion_visitante', 'forma
 });
 test.each(['estadisticas', 'tabla_vivo'])('la plantilla %s reutiliza ambos escudos', type => {
   const { container } = render(<OverlayComposition snapshot={{ ...football, graphics: { main: { type } } }} />);
-  const images = container.querySelectorAll('.tv-match-identity img');
+  const images = container.querySelectorAll(type === 'tabla_vivo' ? '.tv-match-showcase-crest img' : '.tv-match-identity img');
   expect(images[0]).toHaveAttribute('src', '/local.png'); expect(images[1]).toHaveAttribute('src', '/visitante.png');
 });
 test.each(['gol', 'yellow_card', 'red_card', 'substitution', 'rotulo_jugador', 'rotulo_entrenador'])('la jugada %s conserva la identidad del equipo elegido', type => {
@@ -102,4 +102,39 @@ test('la publicidad ocupa la franja inferior y conserva marcador y reloj', () =>
   expect(container.querySelector('.tv-ad-logo')).toHaveTextContent('Marca de prueba');
   expect(container.querySelector('.tv-scorebug')).not.toBeNull();
   expect(container.querySelector('.tv-clock')).not.toBeNull();
+});
+
+test('el gol muestra el marcador vigente y resalta al equipo que anotó', () => {
+  const { container } = render(<OverlayComposition snapshot={{ ...football, graphics: { ...football.graphics, temporary: { type: 'gol', data: { side: 'away', playerName: 'A. Valencia' } } } }} />);
+  expect(container.querySelector('.tv-signal-score')).toHaveTextContent('2-1');
+  expect(container.querySelector('.tv-signal-score')).toHaveAttribute('data-scored', 'away');
+  expect(container.querySelector('.tv-scorebug > strong')).toHaveAttribute('data-scored', 'away');
+});
+test('las expulsiones y los penales aparecen solo cuando existen', () => {
+  const { container, rerender } = render(<OverlayComposition snapshot={football} />);
+  expect(container.querySelector('.tv-red-cards')).toBeNull();
+  expect(container.querySelector('.tv-penalties')).toBeNull();
+  const match = { ...football.match, discipline: { home: { redCards: 2 }, away: { redCards: 0 } }, score: { home: 1, away: 1, penaltiesHome: 4, penaltiesAway: 3 } };
+  rerender(<OverlayComposition snapshot={{ ...football, match }} />);
+  expect(screen.getByRole('img', { name: '2 expulsiones' })).toBeInTheDocument();
+  expect(container.querySelector('.tv-penalties')).toHaveTextContent('Penales4-3');
+  rerender(<OverlayComposition snapshot={{ ...football, match, graphics: { main: { type: 'resultado_final' } } }} />);
+  expect(container).toHaveTextContent('Penales 4-3');
+});
+test('una alineación sin cargar lo dice en lugar de salir vacía y separa a los suplentes', () => {
+  const { container, rerender } = render(<OverlayComposition snapshot={{ ...football, match: { ...football.match, lineups: { home: [], away: [] } }, graphics: { main: { type: 'alineacion_local' } } }} />);
+  expect(container).toHaveTextContent('Alineación por confirmar');
+  const home = [{ starter: true, captain: true, player: { _id: 'a', number: 1, sportsName: 'D. Herrera' } }, { starter: false, player: { _id: 'b', number: 12, sportsName: 'B. Lema' } }];
+  rerender(<OverlayComposition snapshot={{ ...football, match: { ...football.match, lineups: { home, away: [] } }, graphics: { main: { type: 'alineacion_local' } } }} />);
+  expect(container.querySelector('.tv-lineup-list')).toHaveTextContent('D. Herrera');
+  expect(container.querySelector('.tv-lineup-list')).not.toHaveTextContent('B. Lema');
+  expect(container.querySelector('.tv-lineup-bench')).toHaveTextContent('B. Lema');
+});
+test('solo los gráficos con duración preparan su salida animada', () => {
+  const temporary = { id: 'g', type: 'gol', data: { side: 'home' } };
+  const { container, unmount } = render(<OverlayComposition snapshot={{ ...football, graphics: { temporary: { ...temporary, expiresAt: new Date(Date.now() + 8000).toISOString() } } }} />);
+  expect(container.querySelector('.tv-graphic')).toHaveClass('tv-exits');
+  unmount();
+  const fixed = render(<OverlayComposition snapshot={{ ...football, graphics: { temporary } }} />);
+  expect(fixed.container.querySelector('.tv-graphic')).not.toHaveClass('tv-exits');
 });

@@ -2,7 +2,7 @@
 
 ## Transmisiones de presentaciones, IRL y uso general
 
-En **Configuración previa → Nueva transmisión**, elige Deportes, Presentación / entrevista, IRL / en exteriores o General. Las tres últimas opciones funcionan sin equipos, jugadores ni partidos. Los torneos existentes conservan el modo Deportes.
+En **Eventos → Crear evento**, elige Fútbol, Presentación o entrevista, Exteriores o General. En fútbol puedes elegir o crear allí los dos equipos: el partido queda creado y activo. Si repites un nombre, el enlace del evento recibe un número al final. Las tres últimas opciones funcionan sin equipos, jugadores ni partidos. Los torneos existentes conservan el modo Deportes.
 
 Cada transmisión general comienza con ocho plantillas: inicio, cuenta regresiva, pausa, cierre, conductor/invitado, tema, ubicación o aviso y redes/contacto. Personaliza sus textos en Configuración previa y pulsa **Guardar biblioteca**. Puedes agregar hasta 30 gráficos. Los que tengan el título vacío permanecen deshabilitados en el control en vivo.
 

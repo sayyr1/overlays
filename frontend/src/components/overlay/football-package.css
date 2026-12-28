@@ -1,92 +1,127 @@
-/* Original football broadcast package. Fixed 1920 × 1080 output; the operator
-   preview scales this canvas. Every selector is scoped to sports. */
+/* Football broadcast package. Fixed 1920 × 1080 output; the operator preview
+   scales this canvas. Every selector is scoped to sports. Most of the audience
+   watches on a phone: nothing on air goes below 20px. */
 .football-gallery-link { display:inline-flex; align-items:center; min-height:44px; padding:10px 14px; margin-top:12px; border:1px solid #496277; border-radius:8px; color:#e9c46a; text-decoration:none; }
 .football-gallery-link:focus-visible { outline:2px solid #e9c46a; outline-offset:3px; }
-.tv-sports { --surface-tv:linear-gradient(110deg,var(--ink) 0%,var(--ink) 72%,var(--brand-tv) 145%); }
-.tv-sports .tv-scorebug { top:60px; height:58px; border-bottom:0; border-radius:3px; box-shadow:0 4px 14px #0004; overflow:hidden; }
-.tv-sports .tv-scorebug-brand { width:52px; padding:8px; }
-.tv-sports .tv-team-side { width:126px; gap:10px; padding:0 12px; background:var(--ink); border-bottom:5px solid var(--team-color); box-shadow:none; }
-.tv-sports .tv-team-side b { font-size:25px; letter-spacing:.035em; }
-.tv-sports .tv-team-side img { width:27px; height:30px; }
-.tv-sports .tv-scorebug > strong { min-width:106px; padding:0 14px; gap:12px; font-size:34px; font-weight:800; }
-.tv-sports .tv-scorebug > strong i { font-size:18px; }
-.tv-sports .tv-clock { padding:0 15px; gap:10px; border-left:1px solid #ffffff20; }
-.tv-sports .tv-clock > b { font-size:27px; letter-spacing:-.025em; }
-.tv-sports .tv-clock small { font-size:13px; padding:4px 6px; background:#ffffff0d; }
-.tv-sports .tv-clock em { padding:4px 6px; font-size:17px; }
-.tv-sports .tv-standalone-clock { top:60px; padding:14px 22px; font-weight:650; border-left-width:3px; }
-.tv-sports .tv-channel-bug { top:60px; padding:8px 13px; font-size:16px; background:#101c2abf; border-left-width:2px; }
-.tv-sports .tv-channel-bug b { font-size:10px; }
+.tv-sports { --surface-tv:var(--ink); --shade-tv:0 8px 28px #0006; font-family:Bahnschrift,'DIN Alternate','Segoe UI',Arial,sans-serif; }
+/* A thin light contour keeps a crest legible on a plate of its own colour. */
+.tv-sports :is(.tv-team-side img,.tv-team-event-crest,.tv-match-showcase-crest img,.tv-lineup-identity img,.tv-match-identity img) { filter:drop-shadow(0 0 1px #fffc) drop-shadow(0 2px 5px #0005); }
 
-/* Match introduction and final score use the same editorial header, generous
-   crest space and a single accent, leaving the camera visible around the plate. */
-.tv-sports .tv-opening-card,.tv-sports .tv-match-showcase-card { left:320px; top:250px; width:1280px; border:0; border-top:3px solid var(--accent-tv); box-shadow:0 12px 36px #0005; }
-.tv-sports .tv-opening-card { padding-top:30px; }
-.tv-sports .tv-opening-kicker { padding:0; background:none; color:var(--accent-tv); font-size:15px; letter-spacing:.18em; }
-.tv-sports .tv-opening-card > p { font-size:24px; font-weight:600; margin-top:10px; }
-.tv-sports .tv-opening-matchup { padding:40px 64px 36px; gap:32px; grid-template-columns:minmax(0,1fr) 108px minmax(0,1fr); }
-.tv-sports .tv-opening-matchup > div { gap:20px; }
-.tv-sports .tv-opening-matchup img { width:112px; height:112px; }
-.tv-sports .tv-opening-matchup b { font-size:30px; font-weight:700; line-height:1.2; max-width:100%; }
-.tv-sports .tv-opening-matchup > div::after { content:''; width:56px; height:4px; background:var(--team-color); }
-.tv-sports .tv-opening-matchup > strong { height:70px; border:0; color:var(--muted-tv); font-size:23px; letter-spacing:.08em; }
-.tv-sports .tv-opening-card footer { padding:17px 36px; font-size:15px; background:#00000026; border-top:1px solid #ffffff12; letter-spacing:.12em; }
-.tv-sports .tv-match-showcase-header { height:76px; padding:0 40px !important; gap:22px; }
-.tv-sports .tv-match-showcase-header > span { font-size:18px; letter-spacing:.05em; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
-.tv-sports .tv-match-showcase-header img { width:42px; height:42px; }
-.tv-sports .tv-match-showcase-header > strong { font-size:14px; padding:10px 14px; }
-.tv-sports .tv-match-showcase-body { grid-template-columns:minmax(0,1fr) 340px minmax(0,1fr); min-height:300px; gap:30px; padding:34px 48px; }
-.tv-sports .tv-match-showcase-crest { width:116px; height:116px; border:0; border-radius:0; background:none; }
-.tv-sports .tv-match-showcase-crest img { width:108px; height:108px; }
-.tv-sports .tv-match-showcase-team { gap:18px; }
-.tv-sports .tv-match-showcase-team > b { font-size:27px; line-height:1.25; }
-.tv-sports .tv-match-showcase-team::after { content:''; width:56px; height:4px; background:var(--team-color); }
-.tv-sports .tv-match-showcase-score > strong { font-size:112px; }
-.tv-sports .tv-match-showcase-divider i { font-size:26px; }
-.tv-sports .tv-match-showcase-score > span { font-size:12px; margin-top:18px; padding-top:13px; }
-.tv-sports .tv-match-showcase-footer { padding:15px 40px !important; min-height:52px; font-size:14px; line-height:1.4; }
+/* Score strip: team colour, crest and code on each side of the score. */
+.tv-sports .tv-scorebug { top:60px; height:72px; border-bottom:0; border-radius:4px; box-shadow:var(--shade-tv); overflow:hidden; }
+.tv-sports .tv-scorebug-brand { width:72px; padding:10px; }
+.tv-sports .tv-team-side { position:relative; width:auto; min-width:164px; gap:12px; padding:0 18px 0 14px; background:var(--ink); border-left:10px solid var(--home-bar); box-shadow:none; }
+.tv-sports .tv-team-side.tv-right { padding:0 14px 0 18px; border-left:0; border-right:10px solid var(--away-bar); }
+.tv-sports .tv-team-side b { font-size:36px; font-weight:700; letter-spacing:.02em; max-width:190px; }
+.tv-sports .tv-team-side img { width:40px; height:46px; }
+.tv-sports .tv-scorebug > strong { min-width:142px; padding:0; gap:0; font-size:48px; font-weight:700; background:var(--paper); }
+.tv-sports .tv-scorebug > strong span { flex:1; align-self:stretch; display:grid; place-items:center; min-width:62px; padding:0 8px; }
+.tv-sports .tv-scorebug > strong i { flex:none; font-size:28px; color:#5b6876; }
+.tv-sports .tv-scorebug > strong[data-scored=home] span:first-child,.tv-sports .tv-scorebug > strong[data-scored=away] span:last-child { background:var(--accent-tv); color:var(--on-accent); }
+.tv-sports .tv-red-cards { position:absolute; bottom:5px; left:66px; display:flex; gap:4px; }
+.tv-sports .tv-right .tv-red-cards { left:auto; right:66px; }
+.tv-sports .tv-red-cards i { width:18px; height:6px; background:#ff4757; border-radius:1px; }
+.tv-sports .tv-clock { padding:0 18px; gap:12px; border:0; }
+.tv-sports .tv-clock > b { min-width:98px; font-size:38px; font-weight:600; letter-spacing:0; text-align:center; }
+.tv-sports .tv-clock small { max-width:none; padding:0; background:none; color:var(--muted-tv); font-size:24px; font-weight:600; white-space:nowrap; }
+.tv-sports .tv-clock em { align-self:stretch; display:grid; place-items:center; margin-right:-18px; padding:0 14px; background:var(--accent-tv); color:var(--on-accent); font-size:28px; }
+.tv-sports .tv-penalties { display:flex; align-items:center; gap:12px; padding:0 18px; background:var(--brand-tv); color:var(--on-primary); white-space:nowrap; }
+.tv-sports .tv-penalties small { font-size:22px; }
+.tv-sports .tv-penalties b { font-size:34px; font-weight:700; }
+.tv-sports .tv-standalone-clock { top:60px; padding:14px 24px; border-left:10px solid var(--accent-tv); border-radius:4px; font-size:34px; font-weight:600; box-shadow:var(--shade-tv); }
+.tv-sports .tv-channel-bug { top:60px; padding:10px 16px; border-left-width:6px; border-radius:4px; font-size:24px; font-weight:700; letter-spacing:.06em; }
+.tv-sports .tv-channel-bug b { font-size:20px; letter-spacing:.12em; }
+
+/* Match plates: introduction, half time, live score and final share one layout. */
+.tv-sports .tv-opening-card,.tv-sports .tv-match-showcase-card { left:240px; top:220px; width:1440px; border:0; border-radius:6px; background:var(--ink); box-shadow:0 18px 60px #0007; overflow:hidden; }
+.tv-sports .tv-match-showcase-header { grid-template-columns:minmax(0,1fr) auto auto; height:92px; padding:0 0 0 40px !important; gap:28px; border:0; }
+.tv-sports .tv-match-showcase-header > span { grid-column:1; font-size:32px; font-weight:600; letter-spacing:0; text-transform:none; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.tv-sports .tv-match-showcase-header img { width:64px; height:64px; }
+.tv-sports .tv-match-showcase-header > strong { align-self:stretch; display:grid; place-items:center; padding:0 36px; background:var(--accent-tv); color:var(--on-accent); font-size:28px; font-weight:700; letter-spacing:.02em; }
+.tv-sports :is(.tv-match-showcase-body,.tv-opening-matchup) { display:grid; grid-template-columns:minmax(0,1fr) 420px minmax(0,1fr); align-items:stretch; gap:0; min-height:0; padding:0; }
+.tv-sports :is(.tv-match-showcase-team,.tv-opening-matchup > div) { display:grid; grid-template-rows:272px minmax(124px,auto); align-items:center; justify-items:stretch; gap:0; min-width:0; text-align:center; }
+.tv-sports .tv-match-showcase-crest { align-self:stretch; display:grid; place-items:center; width:100%; height:100%; border:0; border-radius:0; background:linear-gradient(#0000,#0000004d) var(--team-color); }
+.tv-sports .tv-match-showcase-crest img { width:212px; height:212px; }
+.tv-sports .tv-match-showcase-crest span { background:none; border:0; font-size:72px; }
+.tv-sports :is(.tv-match-showcase-team > b,.tv-opening-matchup > div > b) { padding:16px 28px; font-size:42px; font-weight:700; line-height:1.1; text-transform:none; overflow-wrap:anywhere; }
+.tv-sports .tv-match-showcase-score { grid-template-columns:1fr 32px 1fr; grid-template-rows:272px minmax(124px,auto); background:#0000003d; }
+.tv-sports .tv-match-showcase-score > strong { font-size:190px; font-weight:700; letter-spacing:-.03em; }
+.tv-sports .tv-match-showcase-divider i { font-size:64px; color:var(--muted-tv); }
+.tv-sports .tv-match-showcase-score > span { margin:0; padding:12px 24px; border:0; color:var(--muted-tv); font-size:28px; letter-spacing:0; }
+.tv-sports .tv-match-showcase-footer { min-height:72px; padding:16px 40px !important; border:0; background:var(--brand-tv); color:var(--on-primary); font-size:26px; letter-spacing:0; line-height:1.25; text-transform:none; }
 .tv-sports .tv-match-showcase-footer > * { min-width:0; overflow-wrap:anywhere; }
+.tv-sports .tv-opening-card { padding-top:28px; }
+.tv-sports .tv-opening-kicker { padding:0; background:none; color:var(--accent-tv); font-size:28px; font-weight:600; letter-spacing:0; text-transform:none; }
+.tv-sports .tv-opening-card > p { margin:4px 140px 28px; font-size:46px; font-weight:700; line-height:1.15; overflow-wrap:anywhere; }
+.tv-sports .tv-opening-matchup > strong { height:auto; border:0; background:#0000003d; color:var(--paper); font-size:84px; font-weight:700; letter-spacing:0; }
+.tv-sports .tv-opening-card footer { padding:18px 40px; background:var(--brand-tv); color:var(--on-primary); font-size:28px; letter-spacing:0; text-transform:none; }
+.tv-sports .tv-opening-card .tv-event-mark { top:30px; right:36px; width:92px; height:92px; }
 
-/* Player and incident straps stay inside the lower safe area. Two simultaneous
-   straps retain their separate left/right positions; advertisements have priority. */
-.tv-sports .tv-graphic:not(.tv-graphic-full) { width:800px; min-height:112px; padding-top:22px; padding-bottom:24px; border-left-width:4px; box-shadow:0 6px 22px #0004; }
-.tv-sports .tv-graphic-kicker { font-size:15px; letter-spacing:.13em; }
-.tv-sports .tv-graphic:not(.tv-graphic-full) h1 { font-size:33px; margin-top:9px; line-height:1.2; }
-.tv-sports .tv-graphic .tv-graphic-detail { font-size:19px; margin-top:8px; color:var(--muted-tv); }
-.tv-sports .tv-graphic[data-event='gol'] { border-left-color:var(--accent-tv); }
-.tv-sports .tv-graphic[data-event='gol'] .tv-graphic-kicker { color:var(--accent-tv); font-size:24px; }
-.tv-sports .tv-graphic[data-event='var'] { border-left-color:#a3c5e9; }
-.tv-sports .tv-graphic[data-event='substitution'] { border-left-color:#71d7aa; }
-.tv-sports .tv-graphic[data-event='yellow_card'] .tv-graphic-kicker { color:#f4d44b; }
+/* Straps: colour panel with the crest, who and what, and a signal on the right. */
+.tv-sports .tv-graphic:not(.tv-graphic-full) { display:grid; align-content:center; width:800px; min-height:156px; padding:18px 32px; border:0; border-radius:4px; background:linear-gradient(90deg,var(--accent-tv) 10px,var(--ink) 10px); box-shadow:var(--shade-tv); overflow:hidden; }
+.tv-sports .tv-graphic.tv-team-event { padding-left:180px; background:linear-gradient(90deg,var(--team-color) 152px,var(--ink) 152px); }
+.tv-sports .tv-team-event-crest { left:20px; top:0; bottom:0; width:112px; height:112px; margin:auto 0; }
+.tv-sports .tv-graphic-kicker { font-size:24px; font-weight:600; letter-spacing:0; }
+.tv-sports .tv-graphic:not(.tv-graphic-full) h1 { margin:4px 0 0; font-size:42px; font-weight:700; line-height:1.1; }
+.tv-sports .tv-graphic .tv-graphic-detail { margin-top:4px; font-size:26px; line-height:1.2; color:var(--muted-tv); }
+.tv-sports .tv-event-mark { width:88px; height:88px; top:28px; right:28px; }
+.tv-sports .tv-graphic:not(.tv-graphic-full) .tv-event-mark { top:0; bottom:0; margin:auto 0; }
+.tv-sports .tv-graphic-full .tv-event-mark { width:76px; height:76px; top:20px; }
+.tv-sports .tv-graphic.tv-event-branded { padding-right:140px; }
+.tv-sports .tv-graphic.tv-with-signal { padding-right:224px; }
+.tv-sports .tv-graphic[data-event='gol'] .tv-graphic-kicker,.tv-sports .tv-graphic[data-event='penal'] .tv-graphic-kicker { font-size:50px; font-weight:700; line-height:1; letter-spacing:.01em; }
+.tv-sports .tv-graphic[data-event='penal'] .tv-graphic-kicker { font-size:34px; }
+.tv-sports .tv-graphic[data-event='gol'] { min-height:176px; }
+.tv-sports .tv-signal-score { position:absolute; inset:0 0 0 auto; width:200px; display:flex; align-items:center; justify-content:center; gap:10px; background:var(--accent-tv); color:var(--on-accent); font-size:66px; line-height:1; }
+.tv-sports .tv-signal-score b { font-weight:700; }
+.tv-sports .tv-signal-score i { font-size:38px; font-style:normal; }
+.tv-sports .tv-signal-score[data-scored=home] b:last-child,.tv-sports .tv-signal-score[data-scored=away] b:first-child { opacity:.72; }
+.tv-sports .tv-signal-card { position:absolute; right:64px; top:0; bottom:0; width:76px; height:106px; margin:auto 0; border-radius:6px; background:#ffd83d; box-shadow:0 4px 12px #0006; transform:rotate(7deg); }
+.tv-sports .tv-graphic[data-event='red_card'] .tv-signal-card { background:#f0283c; }
+.tv-sports .tv-graphic[data-event='yellow_card'] .tv-graphic-kicker { color:#ffd83d; }
 .tv-sports .tv-graphic[data-event='red_card'] .tv-graphic-kicker { color:#ff8390; }
-.tv-sports .tv-team-event-crest { width:60px; height:60px; top:24px; }
-.tv-sports .tv-event-mark { width:52px; height:52px; top:24px; right:30px; }
-.tv-sports .tv-graphic.tv-event-branded { padding-right:106px; }
+.tv-sports .tv-graphic[data-event='yellow_card'] .tv-graphic-kicker::before,.tv-sports .tv-graphic[data-event='red_card'] .tv-graphic-kicker::before { content:none; }
+.tv-sports .tv-signal-var { position:absolute; right:32px; top:0; bottom:0; display:grid; place-items:center; width:160px; height:92px; margin:auto 0; border:5px solid var(--paper); border-radius:8px; font-size:52px; font-weight:700; letter-spacing:.04em; }
 
-/* A structured team sheet rather than a modal; names can wrap without clipping. */
-.tv-sports .tv-graphic.tv-graphic-full { left:360px; top:208px; width:1200px; padding:32px 44px; border-top-width:3px; }
-.tv-sports .tv-graphic-full h1 { font-size:31px; margin-top:14px; margin-bottom:26px; }
-.tv-sports .tv-graphic.tv-graphic-full.tv-event-branded { padding-right:106px; }
-.tv-sports .tv-lineup-identity { gap:20px; padding-bottom:20px; border-bottom:1px solid #ffffff22; }
-.tv-sports .tv-lineup-identity img { width:72px; height:72px; }
-.tv-sports .tv-lineup-list { gap:0 28px; }
-.tv-sports .tv-lineup-list > span { min-height:59px; padding:11px 0; gap:16px; font-size:22px; line-height:1.25; }
-.tv-sports .tv-lineup-list > span > b { flex-basis:38px; color:var(--paper); background:#ffffff0b; font-size:20px; border-left:2px solid var(--accent-tv); }
-.tv-sports .tv-lineup-footer { margin-top:24px; padding-top:16px; border-top:1px solid #ffffff22; display:flex; justify-content:space-between; gap:20px; color:var(--muted-tv); font-size:12px; letter-spacing:.12em; }
-.tv-sports .tv-match-identity { gap:22px; }
-.tv-sports .tv-match-identity > span { gap:14px; font-size:26px; }
-.tv-sports .tv-match-identity img { width:54px; height:54px; }
-.tv-sports .tv-stat-board p { position:relative; min-height:72px; padding:13px 0 17px; background:none; border-top:1px solid #ffffff15; }
-.tv-sports .tv-stat-board p::after { content:''; position:absolute; bottom:7px; left:140px; right:140px; height:3px; background:linear-gradient(to right,var(--accent-tv) 0%,var(--accent-tv) var(--home-share),#8596a9 var(--home-share),#8596a9 100%); opacity:.85; }
-.tv-sports .tv-stat-board b { font-size:29px; font-weight:700; }
-.tv-sports .tv-stat-board span { font-size:19px; }
+/* Full plates: statistics, officials and team sheet. */
+.tv-sports .tv-graphic.tv-graphic-full { left:280px; top:170px; width:1360px; padding:36px 56px 40px; border:0; border-radius:6px; background:var(--ink); box-shadow:0 18px 60px #0007; overflow:hidden; }
+.tv-sports .tv-graphic-full .tv-graphic-kicker { font-size:30px; }
+.tv-sports .tv-graphic-full h1 { margin:18px 0 24px; font-size:42px; font-weight:700; }
+.tv-sports .tv-match-identity > span { gap:20px; font-size:42px; line-height:1.1; }
+.tv-sports .tv-match-identity img { width:84px; height:84px; }
+.tv-sports .tv-match-identity { margin-top:34px !important; }
+.tv-sports .tv-match-identity > em { font-size:30px; }
+.tv-sports .tv-stat-board p { position:relative; display:grid; grid-template-columns:180px 1fr 180px; min-height:96px; padding:4px 0 18px; border:0; background:none; }
+.tv-sports .tv-stat-board p::after { content:''; position:absolute; left:0; right:0; bottom:8px; height:10px; background:linear-gradient(90deg,var(--home-bar) calc(var(--home-share) - 3px),#0000 calc(var(--home-share) - 3px),#0000 calc(var(--home-share) + 3px),var(--away-bar) calc(var(--home-share) + 3px)); }
+.tv-sports .tv-stat-board b { font-size:46px; font-weight:700; line-height:1; text-align:left; }
+.tv-sports .tv-stat-board b:last-child { text-align:right; }
+.tv-sports .tv-stat-board span { font-size:30px; color:var(--paper); }
+.tv-sports .tv-officials small { display:block; margin-bottom:4px; color:var(--muted-tv); font-size:26px; font-weight:400; }
+.tv-sports .tv-graphic.tv-officials { top:320px; }
+.tv-sports .tv-officials h1 { font-size:60px; }
+.tv-sports .tv-officials-list { display:grid; grid-template-columns:repeat(auto-fit,minmax(0,1fr)); grid-auto-flow:column; gap:32px; padding-top:24px; border-top:2px solid #ffffff26; }
+.tv-sports .tv-officials-list p { margin:0; font-size:34px; color:var(--paper); overflow-wrap:anywhere; }
+.tv-sports .tv-graphic.tv-lineup { display:grid; grid-template-columns:400px minmax(0,1fr); grid-template-rows:auto 1fr auto auto; column-gap:48px; min-height:620px; padding:0 48px 0 0; }
+.tv-sports .tv-lineup .tv-graphic-kicker { grid-area:1/2; padding:34px 120px 14px 0; }
+.tv-sports .tv-lineup-identity { grid-area:1/1/-1/2; flex-direction:column; justify-content:center; gap:32px; margin:0 !important; padding:32px; background:linear-gradient(#0000,#0000004d) var(--team-color); color:var(--team-ink); text-align:center; }
+.tv-sports .tv-lineup-identity img { width:230px; height:230px; }
+.tv-sports .tv-lineup-list { grid-area:2/2; align-content:start; gap:0 40px; }
+.tv-sports .tv-lineup-list > span { min-height:70px; padding:6px 0; gap:18px; border-top:2px solid #ffffff1f; font-size:32px; font-weight:600; line-height:1.1; }
+.tv-sports .tv-lineup-list > span > b { flex-basis:54px; padding:0; background:none; color:var(--accent-tv); font-size:38px; font-weight:700; text-align:left; }
+.tv-sports .tv-lineup-list i { display:inline-grid; place-items:center; width:30px; height:30px; margin-left:10px; border-radius:50%; background:var(--accent-tv); color:var(--on-accent); font-size:20px; font-style:normal; }
+.tv-sports .tv-lineup-empty { grid-area:2/2; align-self:center; margin:0; font-size:36px; }
+.tv-sports .tv-lineup-bench { grid-area:3/2; display:-webkit-box; -webkit-box-orient:vertical; -webkit-line-clamp:2; margin:12px 0 0; overflow:hidden; font-size:24px; line-height:1.35; }
+.tv-sports .tv-lineup-bench b { color:var(--paper); font-weight:600; }
+.tv-sports .tv-lineup-footer { grid-area:4/2; display:flex; justify-content:space-between; gap:24px; margin-top:16px !important; padding:16px 0 26px !important; border-top:2px solid #ffffff1f; color:var(--muted-tv); font-size:24px; }
 
-/* Brief, coherent reveals. Score updates never remount or animate the clock. */
-.tv-sports .tv-scorebug { animation:football-score-in 220ms ease-out both; }
-.tv-sports .tv-opening-card,.tv-sports .tv-match-showcase-card,.tv-sports .tv-graphic-full { animation:football-plate-in 300ms cubic-bezier(.2,.7,.2,1) both; }
-.tv-sports .tv-graphic:not(.tv-graphic-full) { animation:football-strap-in 240ms cubic-bezier(.2,.7,.2,1) both; }
+/* Brief entrances, and an exit for graphics with a duration. The clock never animates. */
+.tv-sports .tv-scorebug { animation:football-score-in 240ms ease-out both; }
+.tv-sports :is(.tv-opening-card,.tv-match-showcase-card,.tv-graphic-full) { animation:football-plate-in 320ms cubic-bezier(.2,.7,.2,1) both; }
+.tv-sports .tv-graphic:not(.tv-graphic-full) { animation:football-strap-in 320ms cubic-bezier(.2,.7,.2,1) both; }
+.tv-sports .tv-graphic.tv-exits:not(.tv-graphic-full) { animation:football-strap-in 320ms cubic-bezier(.2,.7,.2,1) both,football-strap-out 280ms ease-in var(--exit-at) forwards; }
 @keyframes football-score-in { from { opacity:0; transform:translateX(-12px); } to { opacity:1; transform:none; } }
-@keyframes football-plate-in { from { opacity:0; transform:translateY(12px); } to { opacity:1; transform:none; } }
-@keyframes football-strap-in { from { opacity:0; clip-path:inset(0 100% 0 0); } to { opacity:1; clip-path:inset(0); } }
+@keyframes football-plate-in { from { opacity:0; transform:translateY(16px); } to { opacity:1; transform:none; } }
+@keyframes football-strap-in { from { clip-path:inset(0 100% 0 0); } to { clip-path:inset(0); } }
+@keyframes football-strap-out { from { clip-path:inset(0); } to { clip-path:inset(0 100% 0 0); } }
 .tv-overlay-preview.tv-sports * { animation:none !important; }
 @media(prefers-reduced-motion:reduce) { .tv-sports * { animation:none !important; } }

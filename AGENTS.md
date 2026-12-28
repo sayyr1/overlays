@@ -1,4 +1,4 @@
-# Imbabura en Vivo · Guía para agentes
+# Transmisor by sAIri · Guía para agentes
 
 Fuente común para cualquier agente que trabaje en este repositorio. El detalle vive en los documentos enlazados; no lo copies aquí.
 

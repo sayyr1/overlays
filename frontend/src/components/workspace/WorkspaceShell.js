@@ -13,7 +13,7 @@ export default function WorkspaceShell({ admin, section, title, detail, event, t
   const status = online === false ? ['is-warn', 'Sin conexión'] : !event ? null : received ? ['is-ready', 'Estado recibido'] : ['', 'Conectando…'];
   return <main className={`ws ${event ? 'has-event' : ''}`}>
     <aside className="ws-side">
-      <div className="ws-brand"><strong>Imbabura en Vivo</strong><small>{admin.name}</small></div>
+      <div className="ws-brand"><strong>Transmisor by sAIri</strong><small>{admin.name}</small></div>
       <nav className="ws-nav" aria-label="Secciones">{library.map(item)}
         {event && <><label className="ws-event">Evento<select value={event._id} onChange={change => onSelectEvent(change.target.value)}>{events}</select></label>{eventSections.map(item)}</>}
       </nav>

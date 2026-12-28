@@ -1,4 +1,4 @@
-# Imbabura en Vivo · Centro de gráficos
+# Transmisor by sAIri · Centro de gráficos
 
 ## Transmisiones de presentaciones, IRL y uso general
 

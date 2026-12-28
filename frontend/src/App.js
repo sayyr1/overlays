@@ -286,7 +286,7 @@ function Login({ setAdmin }) {
   return (
     <main className="login-screen">
       <form className="login-card" onSubmit={submit}>
-        <h1>Imbabura en Vivo</h1>
+        <h1>Transmisor by sAIri</h1>
         <p>Control de gráficos y publicidad de CODEBRIQ Media.</p>
         <label>
           Correo

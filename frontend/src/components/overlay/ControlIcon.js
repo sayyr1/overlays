@@ -11,6 +11,8 @@ const paths = {
   graphics: <><rect x="3" y="4" width="18" height="16" rx="3" /><path d="M7 9h10M7 13h6M7 17h4" /></>,
   ads: <><path d="m4 9 13-5v16L4 15Zm13 0h3v6h-3M7 16l2 5" /></>,
   replay: <><path d="M4 9a8 8 0 1 1 0 7M4 3v6h6" /><path d="m11 9 5 3-5 3Z" /></>,
+  pause: <path d="M8 5v14m8-14v14" />,
+  clear: <path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13" />,
   output: <><rect x="3" y="4" width="18" height="13" rx="2" /><path d="M8 21h8m-4-4v4" /></>,
 };
 export default function ControlIcon({ name }) {

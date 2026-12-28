@@ -7,6 +7,7 @@ import cookieParser from 'cookie-parser';
 import path from 'path';
 import { fileURLToPath } from 'url';
 import sportsRoutes from './routes/sports.js';
+import { createOriginPolicy } from './services/originPolicy.js';
 import { obsAudio } from './services/obsAudioService.js';
 
 dotenv.config();
@@ -16,22 +17,8 @@ app.set('trust proxy', 1);
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 const isDirectExecution = process.argv[1] ? path.resolve(process.argv[1]) === __filename : false;
-const localOrigins = ['http://localhost:3000', 'http://localhost:5000', 'http://127.0.0.1:3000', 'http://127.0.0.1:5000'];
-const configuredOrigins = [process.env.APP_BASE_URL, process.env.FRONTEND_URL, ...String(process.env.CORS_ORIGINS || '').split(',')].map(value => String(value || '').trim()).filter(Boolean);
-const allowedOrigins = new Set([...localOrigins, ...configuredOrigins, ...(process.env.VERCEL_URL ? [`https://${process.env.VERCEL_URL}`] : [])]);
-const isPrivateDevelopmentOrigin = origin => {
-  try {
-    const url = new URL(origin);
-    if (!['http:', 'https:'].includes(url.protocol) || !['3000', '5000', ''].includes(url.port)) return false;
-    const host = url.hostname;
-    return /^192\.168\.\d{1,3}\.\d{1,3}$/.test(host) || /^10\.\d{1,3}\.\d{1,3}\.\d{1,3}$/.test(host) || /^172\.(1[6-9]|2\d|3[01])\.\d{1,3}\.\d{1,3}$/.test(host);
-  } catch { return false; }
-};
-const isOriginAllowed = origin => {
-  if (!origin || allowedOrigins.has(origin) || (!isVercelRuntime && isPrivateDevelopmentOrigin(origin))) return true;
-  try { return Boolean(isVercelRuntime && new URL(origin).hostname.endsWith('.vercel.app')); } catch { return false; }
-};
-app.use(cors({ origin: (origin, callback) => callback(isOriginAllowed(origin) ? null : new Error('Origen no permitido por CORS'), isOriginAllowed(origin)), credentials: true }));
+const isOriginAllowed = createOriginPolicy();
+app.use(cors((req, callback) => { const allowed = isOriginAllowed(req.headers.origin, req.headers); callback(allowed ? null : new Error('Origen no permitido por CORS'), { origin: allowed, credentials: true }); }));
 app.use(express.json({ limit: '2mb' }));
 app.use(express.urlencoded({ extended: true, limit: '2mb' }));
 app.use(cookieParser());
@@ -53,7 +40,7 @@ const initializeServer = async () => {
 app.use(async (req, res, next) => { try { await initializeServer(); next(); } catch (error) { console.error('Error inicializando servidor:', error.message); res.status(500).json({ message: 'No se pudo inicializar el backend.' }); } });
 app.use((req, res, next) => {
   const mutating = ['POST', 'PUT', 'PATCH', 'DELETE'].includes(req.method);
-  if (!mutating || !req.cookies?.sports_session || req.headers.authorization?.startsWith('Bearer ') || isOriginAllowed(req.headers.origin || '')) return next();
+  if (!mutating || !req.cookies?.sports_session || req.headers.authorization?.startsWith('Bearer ') || isOriginAllowed(req.headers.origin, req.headers)) return next();
   return res.status(403).json({ message: 'Solicitud bloqueada por validación de origen.' });
 });
 app.get('/health', (req, res) => res.json({ ok: true, service: 'imbabura-en-vivo-api', runtime: isVercelRuntime ? 'vercel' : 'node', mongoReadyState: mongoose.connection.readyState }));

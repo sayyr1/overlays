@@ -4,16 +4,17 @@ import Pusher from "pusher-js";
 import "./App.css";
 import MediaStudio from "./components/overlay/MediaStudio";
 import { SponsorLibrary, EventSponsors } from "./components/overlay/SponsorWorkspace";
-import SponsorDeck from './components/overlay/SponsorDeck';
 import ObsAudioPanel from './components/overlay/ObsAudioPanel';
 import ReplayPanel from './components/overlay/ReplayPanel';
-import ControlIcon from './components/overlay/ControlIcon';
-import LiveConsole from './components/overlay/LiveConsole';
 import OutputSettings from './components/overlay/OutputSettings';
 import ReplayBranding from './components/overlay/ReplayBranding';
 import { uploadEventLogo } from './components/overlay/EventLogoField';
-import { sponsorPlayback } from './utils/sponsorPlayback';
+import { clockSeconds as seconds, clockText } from './utils/matchClock';
+import { freeMediaSlot } from './utils/previewSnapshot';
 import OverlayComposition from "./components/overlay/OverlayComposition";
+import ResponsivePreview from './components/overlay/ResponsivePreview';
+import ProductionConsole from './components/console/ProductionConsole';
+import PlayerSheet from './components/console/PlayerSheet';
 import { BroadcastControls, BroadcastEditor, TransmissionFields } from "./components/overlay/BroadcastStudio";
 import './mobile.css';
 
@@ -56,34 +57,6 @@ const remoteApi = async (slug, token, suffix = "", options = {}) => {
 };
 const isInput = (element) =>
   ["INPUT", "TEXTAREA", "SELECT"].includes(element.tagName);
-const seconds = (clock, now) =>
-  (clock?.elapsedSeconds || 0) +
-  (clock?.running && clock?.startedAt
-    ? Math.max(
-        0,
-        Math.floor((now - new Date(clock.startedAt).getTime()) / 1000),
-      )
-    : 0);
-const clockText = (clock, now) => {
-  const value = seconds(clock, now);
-  return `${String(Math.floor(value / 60)).padStart(2, "0")}:${String(value % 60).padStart(2, "0")}`;
-};
-
-function ResponsivePreview({ snapshot, className = "" }) {
-  const frame = useRef(null);
-  const [scale, setScale] = useState(0);
-  useEffect(() => {
-    const observer = new ResizeObserver(([entry]) => setScale(entry.contentRect.width / 1920));
-    if (frame.current) observer.observe(frame.current);
-    return () => observer.disconnect();
-  }, []);
-  return <div ref={frame} className={"responsive-preview " + className}>
-    <div style={{ width: 1920, height: 1080, transform: "scale(" + scale + ")", transformOrigin: "top left" }}>
-      <OverlayComposition snapshot={snapshot} preview />
-    </div>
-  </div>;
-}
-
 function Overlay() {
   const [snapshot, setSnapshot] = useState(null);
   const [error, setError] = useState("");
@@ -215,10 +188,7 @@ function RemoteControl() {
   const match = snapshot?.match;
   const score = match?.score || { home: 0, away: 0 };
   const changeScore = (side, delta) =>
-    send("score_manual", {
-      home: Math.max(0, Number(score.home || 0) + (side === "home" ? delta : 0)),
-      away: Math.max(0, Number(score.away || 0) + (side === "away" ? delta : 0)),
-    });
+    send("score_adjust", { side, delta });
   const goal = (side, team) => {
     if (pendingGoal !== side) {
       setPendingGoal(side);
@@ -280,7 +250,7 @@ function RemoteControl() {
         {activePanel === "stats" && <>
         <section className="remote-stats">
           <span>ESTADÍSTICAS RÁPIDAS</span>
-          {[["corners", "Corner"], ["shots", "Remate"]].map(([field, label]) => <div key={field}><b>{label}</b><button disabled={busy} onClick={() => send("stats", { side: "home", field, value: (match.stats?.home?.[field] || 0) + 1 })}>+ Local</button><button disabled={busy} onClick={() => send("stats", { side: "away", field, value: (match.stats?.away?.[field] || 0) + 1 })}>+ Visita</button></div>)}
+          {[["corners", "Corner"], ["shots", "Remate"]].map(([field, label]) => <div key={field}><b>{label}</b><button disabled={busy} onClick={() => send("stats", { side: "home", field, delta: 1 })}>+ Local</button><button disabled={busy} onClick={() => send("stats", { side: "away", field, delta: 1 })}>+ Visita</button></div>)}
         </section>
         </>}
       </>}
@@ -360,32 +330,6 @@ const deck = [
   ["sponsors", "◇  Rotar auspiciantes", "sponsors"],
   ["aviso", "!  Aviso al aire", "event"],
 ];
-const graphicGroups = [
-  {
-    id: "events",
-    label: "Eventos",
-    hint: "Acciones puntuales: se preparan en cola y salen con TAKE.",
-    types: ["gol", "yellow_card", "red_card", "var", "aviso"],
-  },
-  {
-    id: "screens",
-    label: "Pantallas",
-    hint: "Gráficos principales que permanecen al aire hasta cambiarlos.",
-    types: [
-      "alineacion_local",
-      "alineacion_visitante",
-      "estadisticas",
-      "tabla_vivo",
-      "arbitros",
-    ],
-  },
-  {
-    id: "layers",
-    label: "Capas",
-    hint: "Elementos superpuestos, como rótulos y auspiciantes.",
-    types: ["rotulo_jugador", "sponsors"],
-  },
-];
 const playerEventTypes = new Set([
   "gol",
   "yellow_card",
@@ -393,176 +337,6 @@ const playerEventTypes = new Set([
 ]);
 const cueId = () => `${Date.now()}-${Math.random().toString(36).slice(2, 8)}`;
 const cueLabel = (label) => label.replace(/^.+?\s{2}/, "");
-
-function ClockControl({ snapshot, control, disabled }) {
-  const [now, setNow] = useState(Date.now());
-  useEffect(() => {
-    const id = window.setInterval(() => setNow(Date.now()), 1000);
-    return () => window.clearInterval(id);
-  }, []);
-  const clock = snapshot?.match?.clock;
-  const running = Boolean(clock?.running);
-  const value = clockText(clock, now);
-  const adjust = (amount) => control("clock_add", { seconds: amount });
-  const correct = () => {
-    const raw = window.prompt(
-      "Tiempo total en segundos:",
-      String(seconds(clock, now)),
-    );
-    if (raw !== null && /^\d+$/.test(raw))
-      control("clock_correct", { seconds: Number(raw) });
-  };
-  return (
-    <section className="clock-console">
-      <div>
-        <span>TIEMPO DE PARTIDO</span>
-        <strong>{value}</strong>
-        <small>{clock?.period || "Primer tiempo"}</small>
-      </div>
-      <div className="clock-primary">
-        <button
-          disabled={disabled}
-          className={running ? "clock-running" : "clock-start"}
-          onClick={() => control(running ? "clock_pause" : "clock_start")}
-        >
-          {running ? "Ⅱ Pausar" : "▶ Iniciar"}
-        </button>
-      </div>
-      <details className="clock-adjustments">
-        <summary>Ajustar tiempo y período</summary>
-        <div className="clock-actions">
-          <button disabled={disabled} onClick={() => adjust(-60)}>
-            −1 min
-          </button>
-          <button disabled={disabled} onClick={() => adjust(-10)}>
-            −10 s
-          </button>
-
-          <button disabled={disabled} onClick={() => adjust(10)}>
-            +10 s
-          </button>
-          <button disabled={disabled} onClick={() => adjust(60)}>
-            +1 min
-          </button>
-          <button disabled={disabled} onClick={correct}>
-            Corregir
-          </button>
-          <button
-            disabled={disabled}
-            onClick={() => {
-              if (window.confirm("¿Reiniciar el cronómetro?"))
-                control("clock_reset");
-            }}
-          >
-            Reiniciar
-          </button>
-        </div>
-        <div className="period-actions">
-          {[
-            ["Primer tiempo", "1T"],
-            ["Segundo tiempo", "2T"],
-            ["Prórroga", "Extra"],
-            ["Penales", "Penales"],
-          ].map(([period, label]) => (
-            <button
-              key={period}
-              disabled={disabled}
-              className={clock?.period === period ? "period-active" : ""}
-              onClick={() =>
-                control("period", {
-                  period,
-                  status: period === "Penales" ? "en_vivo" : "en_vivo",
-                })
-              }
-            >
-              {label}
-            </button>
-          ))}
-          <button
-            disabled={disabled}
-            className={clock?.addedTime ? "period-active" : ""}
-            onClick={() =>
-              control("added_time", { minutes: clock?.addedTime ? 0 : 1 })
-            }
-          >
-            +{clock?.addedTime || 0}' añadido
-          </button>
-        </div>
-      </details>
-    </section>
-  );
-}
-
-function ScoreControl({ snapshot, control, disabled }) {
-  const match = snapshot?.match;
-  const score = match?.score || {};
-  const discipline = match?.discipline || {};
-  const changeScore = (side, delta) =>
-    {
-      const home = Math.max(
-        0,
-        (Number(score.home) || 0) + (side === "home" ? delta : 0),
-      );
-      const away = Math.max(
-        0,
-        (Number(score.away) || 0) + (side === "away" ? delta : 0),
-      );
-      const team = side === "home" ? match?.homeTeam : match?.awayTeam;
-      if (!window.confirm(`¿Cambiar el marcador de ${team?.shortName || "este equipo"} a ${side === "home" ? home : away}?`)) return;
-      control("score_manual", { home, away });
-    };
-  const changeCard = (side, delta) =>
-    control("discipline", { side, field: "redCards", delta });
-  return (
-    <section className="score-console">
-      <div className="overlay-toggle">
-        <span>OVERLAY</span>
-        <button
-          disabled={disabled}
-          className={snapshot?.graphics?.scoreboardVisible ? "toggle-on" : ""}
-          onClick={() =>
-            control("scoreboard", {
-              visible: !snapshot?.graphics?.scoreboardVisible,
-            })
-          }
-        >
-          {snapshot?.graphics?.scoreboardVisible ? "ON" : "OFF"}
-        </button>
-      </div>
-      <div className="score-columns">
-        {[
-          ["home", match?.homeTeam],
-          ["away", match?.awayTeam],
-        ].map(([side, team]) => (
-          <div key={side} className="score-team">
-            <span>
-              {team?.shortName || (side === "home" ? "Local" : "Visita")}
-            </span>
-            <div>
-              <button disabled={disabled} onClick={() => changeScore(side, -1)}>
-                −
-              </button>
-              <strong>{score?.[side] || 0}</strong>
-              <button disabled={disabled} onClick={() => changeScore(side, 1)}>
-                +
-              </button>
-            </div>
-            <small>Rojas</small>
-            <div>
-              <button disabled={disabled} onClick={() => changeCard(side, -1)}>
-                −
-              </button>
-              <b>{discipline?.[side]?.redCards || 0}</b>
-              <button disabled={disabled} onClick={() => changeCard(side, 1)}>
-                +
-              </button>
-            </div>
-          </div>
-        ))}
-      </div>
-    </section>
-  );
-}
 
 function StatsControl({ snapshot, control, disabled }) {
   const match = snapshot?.match;
@@ -578,10 +352,7 @@ function StatsControl({ snapshot, control, disabled }) {
     control("stats", {
       side,
       field,
-      value:
-        field === "possession"
-          ? Math.max(0, Math.min(100, (Number(stats?.[side]?.[field]) || 0) + delta))
-          : Math.max(0, (Number(stats?.[side]?.[field]) || 0) + delta),
+      delta,
     });
   return (
     <section className="stats-console">
@@ -623,7 +394,6 @@ function StatsControl({ snapshot, control, disabled }) {
 
 function Dashboard({ admin, setAdmin }) {
   const [tab, setTab] = useState("events");
-  const [mobileLiveScreen, setMobileLiveScreen] = useState('favorites');
   const [setupSection, setSetupSection] = useState('sponsors');
   const [deleteOpen, setDeleteOpen] = useState(false);
   const [deleteConfirmation, setDeleteConfirmation] = useState('');
@@ -647,41 +417,22 @@ function Dashboard({ admin, setAdmin }) {
   const [events, setEvents] = useState([]);
   const [notice, setNotice] = useState("");
   const [picker, setPicker] = useState(null);
-  const [previewOpen, setPreviewOpen] = useState(false);
   const [cueList, setCueList] = useState([]);
   const [selectedCueId, setSelectedCueId] = useState("");
-  const [libraryGroup, setLibraryGroup] = useState("events");
-  const [lastTakenCue, setLastTakenCue] = useState(null);
-  const [cueNow, setCueNow] = useState(Date.now());
   const [apiOnline, setApiOnline] = useState(null);
   const [statusNow, setStatusNow] = useState(Date.now());
   const selected =
     tournaments.find((t) => t._id === selectedId) || tournaments[0];
   const general = selected?.mode && selected.mode !== 'sports';
   const activeMatch = matches.find((m) => m._id === selected?.activeMatch?._id);
+  const activeMatchId = selected?.activeMatch?._id;
   const graphics = useMemo(() => snapshot?.graphics || {}, [snapshot]);
-  const sponsorOnAir = sponsorPlayback(snapshot?.sponsorDeck, Date.now()).active;
-  const onAirLayers = [
-    graphics.scoreboardVisible && { type: "Marcador" },
-    graphics.main,
-    graphics.temporary,
-    graphics.lowerThird,
-    (graphics.sponsorBugVisible || sponsorOnAir) && { type: "Auspiciantes" },
-  ].filter(Boolean);
   const overlaySeenAt = snapshot?.overlayLastSeenAt
     ? new Date(snapshot.overlayLastSeenAt).getTime()
     : 0;
   const overlayOnline = Boolean(overlaySeenAt && statusNow - overlaySeenAt < 30000);
   const selectedCue =
     cueList.find((cue) => cue.id === selectedCueId) || cueList[0] || null;
-  const activeGraphicGroup =
-    graphicGroups.find((group) => group.id === libraryGroup) || graphicGroups[0];
-  const lastTakenRemaining = lastTakenCue?.duration
-    ? Math.max(
-        0,
-        lastTakenCue.duration - Math.floor((cueNow - lastTakenCue.takenAt) / 1000),
-      )
-    : null;
   const say = (text) => {
     setNotice(text);
     window.setTimeout(() => setNotice(""), 3000);
@@ -721,17 +472,26 @@ function Dashboard({ admin, setAdmin }) {
     load();
   }, [load]);
   useEffect(() => {
-    if (!general || !selected?._id) return undefined;
+    const id = selected?._id;
+    if (!id) return undefined;
     let mounted = true;
+    let seen = null;
+    // Sports events poll too: the phone and other panels change the same match.
     const refresh = async () => {
       try {
-        const next = await api(`/tournaments/${selected._id}/overlay-state`);
-        if (mounted) setSnapshot(previous => !previous || previous.tournamentId !== next.tournamentId || next.revision >= previous.revision ? next : previous);
+        const next = await api(`/tournaments/${id}/overlay-state`);
+        if (!mounted) return;
+        setSnapshot(previous => !previous || previous.tournamentId !== next.tournamentId || next.revision >= previous.revision ? next : previous);
+        if (activeMatchId && seen !== null && seen !== next.revision) {
+          const history = await api(`/matches/${activeMatchId}/events`);
+          if (mounted) setEvents(history);
+        }
+        seen = next.revision;
       } catch { /* Connection feedback is handled by the health indicator. */ }
     };
     const timer = window.setInterval(refresh, 3000);
     return () => { mounted = false; window.clearInterval(timer); };
-  }, [general, selected?._id]);
+  }, [selected?._id, activeMatchId]);
   useEffect(() => {
     let mounted = true;
     const checkHealth = async () => {
@@ -751,34 +511,37 @@ function Dashboard({ admin, setAdmin }) {
       window.clearInterval(clockTimer);
     };
   }, []);
+  // Resolves to true only when the server accepted the action.
   const control = async (action, extra = {}) => {
     if (action === 'layer' && extra.field === 'sponsorBugVisible') {
-      try { const result = await api(`/tournaments/${selected._id}/sponsors/control`, { method: 'POST', body: JSON.stringify({ action: extra.visible ? 'logos' : 'stop' }) }); setSnapshot(result.snapshot); } catch (e) { say(e.message); }
-      return;
+      try { const result = await api(`/tournaments/${selected._id}/sponsors/control`, { method: 'POST', body: JSON.stringify({ action: extra.visible ? 'logos' : 'stop' }) }); setSnapshot(result.snapshot); return true; } catch (e) { say(e.message); return false; }
     }
     const id = selected?.activeMatch?._id;
-    if (!id) return say("Selecciona primero el partido activo.");
+    if (!id) {
+      say("Selecciona primero el partido activo.");
+      return false;
+    }
     try {
       const data = await api(`/matches/${id}/control`, {
         method: "POST",
         body: JSON.stringify({ action, ...extra }),
       });
       setSnapshot(data.snapshot);
+    } catch (e) {
+      say(e.message);
+      return false;
+    }
+    // The action is already on air; a history failure must not report it as failed.
+    try {
       setEvents(await api(`/matches/${id}/events`));
     } catch (e) {
       say(e.message);
     }
+    return true;
   };
-  useEffect(() => {
-    if (!lastTakenCue?.duration) return undefined;
-    const timer = window.setInterval(() => setCueNow(Date.now()), 1000);
-    return () => window.clearInterval(timer);
-  }, [lastTakenCue]);
-  useEffect(() => {
-    if (lastTakenCue?.duration && lastTakenRemaining === 0)
-      setLastTakenCue(null);
-  }, [lastTakenCue, lastTakenRemaining]);
-  const addToCue = (item, data) => {
+  // A prepared graphic belongs to the event it was prepared for.
+  useEffect(() => { setCueList([]); setSelectedCueId(''); setPicker(null); }, [selected?._id]);
+  const addToCue = (item, data, extra = {}) => {
     const [type, label, layer] = item;
     const nextCue = {
       id: cueId(),
@@ -786,32 +549,12 @@ function Dashboard({ admin, setAdmin }) {
       label,
       layer,
       data,
-      duration: layer === "event" ? 8 : 0,
+      duration: layer === "event" ? 8 : extra.scene?.duration || extra.media?.config?.duration || 0,
+      preparedAt: new Date().toISOString(),
+      ...extra,
     };
     setCueList((list) => [...list, nextCue]);
     setSelectedCueId(nextCue.id);
-    say(`${cueLabel(label)} preparado en la cola.`);
-  };
-  const cueGraphic = (item) => {
-    if (!activeMatch) return say("Falta seleccionar un partido activo.");
-    const [type, label, layer] = item;
-    if (type === "scoreboard" && graphics.scoreboardVisible)
-      return control("scoreboard", { visible: false });
-    if (type === "sponsors" && (graphics.sponsorBugVisible || sponsorOnAir))
-      return control("layer", { field: "sponsorBugVisible", visible: false });
-    const current =
-      layer === "main"
-        ? graphics.main
-        : layer === "lower"
-          ? graphics.lowerThird
-          : graphics.temporary;
-    if (current?.type === type)
-      return control("hide_graphic", {
-        layer: layer === "lower" ? "lower" : layer,
-      });
-    if (playerEventTypes.has(type))
-      return setPicker({ type, label, queueItem: item });
-    addToCue(item);
   };
   const removeCue = (id) => {
     setCueList((list) => {
@@ -820,7 +563,19 @@ function Dashboard({ admin, setAdmin }) {
       return next;
     });
   };
+  const sendMedia = async (media) => {
+    const slot = freeMediaSlot(snapshot?.mediaLayers);
+    if (slot === null) { say('Las 15 capas de media están al aire. Retira una para continuar.'); return false; }
+    try {
+      const result = await api(`/tournaments/${selected._id}/media/control`, { method: 'POST', body: JSON.stringify({ action: 'take', slot, assetId: media.assetId, config: media.config }) });
+      setSnapshot(result.snapshot);
+      return true;
+    } catch (error) { say(error.message); return false; }
+  };
   const playCue = async (cue) => {
+    if (cue.preset) return control('preset', { preset: cue.preset });
+    if (cue.scene) return sendBroadcast('take', { sceneId: cue.scene.id });
+    if (cue.media) return sendMedia(cue.media);
     if (cue.type === "scoreboard")
       return control("scoreboard", { visible: true });
     if (cue.type === "sponsors")
@@ -865,24 +620,17 @@ function Dashboard({ admin, setAdmin }) {
       data,
     });
   };
-  const sendEvent = async (data) => {
-    const pendingPicker = picker;
-    setPicker(null);
-    if (pendingPicker?.queueItem) return addToCue(pendingPicker.queueItem, data);
-    return dispatchEvent(data, pendingPicker?.type);
-  };
   const takeCue = async () => {
     if (!selectedCue) return;
     const cue = selectedCue;
     try {
-      if (playerEventTypes.has(cue.type))
-        await dispatchEvent(cue.data, cue.type, cue.duration * 1000);
-      else await playCue(cue);
+      const sent = playerEventTypes.has(cue.type)
+        ? await dispatchEvent(cue.data, cue.type, cue.duration * 1000)
+        : await playCue(cue);
+      if (!sent) return;
       const nextCue = cueList.find((item) => item.id !== cue.id);
       setCueList((list) => list.filter((item) => item.id !== cue.id));
       setSelectedCueId(nextCue?.id || "");
-      setCueNow(Date.now());
-      setLastTakenCue({ ...cue, takenAt: Date.now() });
       say(`${cueLabel(cue.label)} enviado al aire.`);
     } catch (error) {
       say(error.message);
@@ -931,13 +679,14 @@ function Dashboard({ admin, setAdmin }) {
     finally { setDeleteBusy(false); }
   };
   const sendBroadcast = async (action, extra = {}) => {
-    if (broadcastBusy || !selected) return;
+    if (broadcastBusy || !selected) return false;
     setBroadcastBusy(true);
     try {
       const result = await api(`/tournaments/${selected._id}/broadcast/control`, { method: 'POST', body: JSON.stringify({ action, ...extra }) });
       setSnapshot(result.snapshot);
       say('Salida actualizada.');
-    } catch (error) { say(error.message); }
+      return true;
+    } catch (error) { say(error.message); return false; }
     finally { setBroadcastBusy(false); }
   };
   const create = async (e, type) => {
@@ -1024,12 +773,12 @@ function Dashboard({ admin, setAdmin }) {
   useEffect(() => {
     const handler = (e) => {
       if (general || tab !== 'live') return;
-      if (isInput(e.target)) return;
+      if (picker || isInput(e.target)) return;
       const map = {
         " ": () =>
-          control(activeMatch?.clock?.running ? "clock_pause" : "clock_start"),
-        h: () => setPicker({ type: "gol", label: "Gol local" }),
-        v: () => setPicker({ type: "gol", label: "Gol visitante" }),
+          control(snapshot?.match?.clock?.running ? "clock_pause" : "clock_start"),
+        h: () => setPicker({ type: "gol", label: "Gol local", team: activeMatch?.homeTeam?._id }),
+        v: () => setPicker({ type: "gol", label: "Gol visitante", team: activeMatch?.awayTeam?._id }),
         t: () => takeCue(),
         m: () => control("scoreboard", { visible: !graphics.scoreboardVisible }),
         Escape: () => control("hide_graphic"),
@@ -1043,7 +792,6 @@ function Dashboard({ admin, setAdmin }) {
     window.addEventListener("keydown", handler);
     return () => window.removeEventListener("keydown", handler);
   });
-  const sponsorDeckPanel = selected ? <><ReplayPanel key={`replay-${selected._id}`} tournament={selected} api={api} onConfigure={() => { setSetupSection('replay'); setTab('setup'); }} /><ObsAudioPanel key={`audio-${selected._id}`} tournament={selected} api={api} /><SponsorDeck key={`deck-${selected._id}`} tournament={selected} snapshot={snapshot} sponsors={sponsorEventId === selected._id ? sponsors : []} loading={sponsorEventId !== selected._id} api={api} onSnapshot={next => setSnapshot(previous => !previous || previous.tournamentId !== next.tournamentId || next.revision >= previous.revision ? next : previous)} onConfigure={() => { setSetupSection('sponsors'); setTab('setup'); }} /></> : null;
   if (tab === 'teams' || tab === 'sponsors' || tab === 'events' || !selected)
     return (
       <main className="app-shell global-workspace">
@@ -1070,8 +818,27 @@ function Dashboard({ admin, setAdmin }) {
         </section>
       </main>
     );
+  const applySnapshot = next => setSnapshot(previous => !previous || previous.tournamentId !== next.tournamentId || next.revision >= previous.revision ? next : previous);
+  if (tab === 'live')
+    return (
+      <main className="console-shell">
+        <ProductionConsole key={selected._id} tournament={selected} tournaments={tournaments} general={Boolean(general)}
+          snapshot={!snapshot?.tournamentId || snapshot.tournamentId === selected._id ? snapshot : null} overlayOnline={overlayOnline} apiOnline={apiOnline} notice={notice}
+          sponsors={sponsorEventId === selected._id ? sponsors : []} sponsorsLoading={sponsorEventId !== selected._id} events={events}
+          deck={deck.map(([type, label, layer]) => [type, cueLabel(label), layer])} cues={cueList} selectedCue={selectedCue} api={api}
+          actions={{ control, sendBroadcast, applySnapshot, takeCue, undo: undoLastAction, pick: setPicker, addCue: addToCue, removeCue, selectCue: setSelectedCueId, clearCues: () => { setCueList([]); setSelectedCueId(''); } }}
+          stats={<StatsControl snapshot={snapshot} control={control} disabled={!activeMatch} />}
+          replayPanel={<ReplayPanel tournament={selected} api={api} onConfigure={() => { setSetupSection('replay'); setTab('setup'); }} />}
+          audioPanel={<ObsAudioPanel tournament={selected} api={api} />}
+          createdLink={createdLink} onReload={load} onConfigure={section => { setSetupSection(section); setTab('setup'); }} onNavigate={setTab} onSelectEvent={setSelectedId}
+          onCopyOutput={copyUrl} onCopyRemote={copyRemoteUrl} onLogout={async () => { await api('/auth/logout', { method: 'POST' }); setAdmin(null); }} />
+        {picker && <PlayerSheet key={`${picker.type}-${picker.team || ''}`} picker={picker} match={activeMatch} score={snapshot?.match?.score} minute={Math.floor(seconds(snapshot?.match?.clock, Date.now()) / 60)} players={players} error={notice}
+          onCancel={() => setPicker(null)}
+          onSubmit={async data => { if (picker.queueItem) addToCue(picker.queueItem, data); else if (!await dispatchEvent(data, picker.type)) return; setPicker(null); }} />}
+      </main>
+    );
   return (
-    <main className="app-shell" data-mobile-live-screen={tab === 'live' ? mobileLiveScreen : undefined}>
+    <main className="app-shell">
       <aside>
         <div className="brand">
           IMBABURA <i>EN VIVO</i>
@@ -1084,8 +851,7 @@ function Dashboard({ admin, setAdmin }) {
         <span className="navigation-label">EVENTO SELECCIONADO</span>
         <button
           data-section="live"
-          aria-current={tab === 'live' ? 'page' : undefined}
-          className={`sidebar-nav ${tab === "live" ? "nav-active" : "outline"}`}
+          className="sidebar-nav outline"
           onClick={() => setTab("live")}
         >
           ◉ Control en vivo
@@ -1135,7 +901,7 @@ function Dashboard({ admin, setAdmin }) {
       </aside>
       <section className="workspace">
         {notice && <div className="toast" role="status">{notice}</div>}
-        <nav className="workspace-breadcrumb" aria-label="Ubicación"><button className="link" onClick={() => setTab('events')}>Eventos</button><span>/</span><span>{selected.name}</span><span>/</span><span>{tab === 'live' ? 'Control en vivo' : tab === 'theme' ? 'Marca y tema' : 'Configuración'}</span></nav>
+        <nav className="workspace-breadcrumb" aria-label="Ubicación"><button className="link" onClick={() => setTab('events')}>Eventos</button><span>/</span><span>{selected.name}</span><span>/</span><span>{tab === 'theme' ? 'Marca y tema' : 'Configuración'}</span></nav>
         {createdLink && <section className="workspace-menu" aria-label="Enlace de la nueva transmisión">
           <strong>Enlace permanente de OBS · el mismo para todos tus eventos</strong>
           <input aria-label="Enlace OBS" readOnly value={createdLink} onFocus={event => event.target.select()} />
@@ -1145,9 +911,7 @@ function Dashboard({ admin, setAdmin }) {
         <header>
           <div>
             <span className="eyebrow">
-              {tab === "live"
-                ? "STREAM DECK · TRANSMISIÓN"
-                : general ? "PREPARACIÓN DE LA TRANSMISIÓN" : "PREPARACIÓN DEL PARTIDO"}
+              {general ? "PREPARACIÓN DE LA TRANSMISIÓN" : "PREPARACIÓN DEL PARTIDO"}
             </span>
             <h1>{selected.name}</h1>
           </div>
@@ -1163,283 +927,12 @@ function Dashboard({ admin, setAdmin }) {
           <select id="mobile-tournament" value={selected._id} onChange={event => { setSelectedId(event.target.value); setMenuOpen(false); }}>
             {tournaments.map(t => <option key={t._id} value={t._id}>{t.name} {t.season}</option>)}
           </select>
-          {tab === 'live' && <div className="mobile-workspace-links"><button className="outline" onClick={() => { setMobileLiveScreen('graphics'); setMenuOpen(false); }}>Gráficos</button><button className="outline" onClick={() => { setPreviewOpen(true); setMenuOpen(false); }}>Ver salida de OBS</button><button className="outline" onClick={() => { setSetupSection('output'); setTab('setup'); setMenuOpen(false); }}>Enlace fijo de OBS</button></div>}
           <p>Copiar el enlace de OBS mantiene la misma dirección. El enlace remoto tiene su propia configuración.</p>
           <button className="outline" onClick={copyUrl}>Copiar enlace fijo de OBS</button>
           <button className="outline" onClick={copyRemoteUrl}>Regenerar enlace remoto</button>
           <button className="outline" onClick={async () => { await api("/auth/logout", { method: "POST" }); setAdmin(null); }}>Cerrar sesión</button>
         </section>}
-        {tab === 'live' && <LiveConsole key={`console-${selected._id}`} tournament={selected} snapshot={snapshot} sponsors={sponsorEventId === selected._id ? sponsors : []} api={api} onSnapshot={next => setSnapshot(previous => previous?.tournamentId && previous.tournamentId !== next.tournamentId ? previous : next)} onNavigate={screen => { if (screen === 'output') { setPreviewOpen(true); return; } setMobileLiveScreen(screen); window.scrollTo({ top: 0, behavior: 'auto' }); }} />}
-        {tab === 'live' && <nav className="mobile-live-navigation" aria-label="Pantallas de control en vivo">{[['favorites', 'Inicio'], ['match', general ? 'Evento' : 'Partido'], ['ads', 'Publicidad'], ['replay', 'Repeticiones'], ['audio', 'Audio']].map(([screen, label]) => <button key={screen} aria-pressed={mobileLiveScreen === screen} className={mobileLiveScreen === screen ? 'mobile-live-active' : ''} onClick={() => { setMobileLiveScreen(screen); window.scrollTo({ top: 0, behavior: 'auto' }); }}><ControlIcon name={screen} /><span>{label}</span>{screen === 'ads' && sponsorOnAir && <span className="mobile-live-dot" />}</button>)}</nav>}
-        {tab === "live" && general ? (
-          <section className="live-layout">
-            <div className="deck"><BroadcastControls snapshot={snapshot} send={sendBroadcast} busy={broadcastBusy} /></div>
-            <div className="live-monitor-column">{sponsorDeckPanel}</div>
-          </section>
-        ) : tab === "live" ? (
-          <>
-            <section className="live-operator-bar">
-              <div>
-                <span className="eyebrow">CONSOLA DE PRODUCCION</span>
-                <strong>
-                  {activeMatch
-                    ? `${activeMatch.homeTeam?.shortName || activeMatch.homeTeam?.name} vs ${activeMatch.awayTeam?.shortName || activeMatch.awayTeam?.name}`
-                    : "Selecciona un partido activo"}
-                </strong>
-              </div>
-              <div className="operator-signals">
-                <span className={activeMatch ? "signal-ready" : "signal-idle"}>
-                  <i /> {activeMatch ? "PARTIDO LISTO" : "SIN PARTIDO"}
-                </span>
-                <span className={onAirLayers.length ? "signal-air" : "signal-idle"}>
-                  <i /> {onAirLayers.length ? `${onAirLayers.length} CAPA${onAirLayers.length > 1 ? "S" : ""} EN AIRE` : "LIMPIO"}
-                </span>
-                <span className={apiOnline === false ? "signal-air" : apiOnline ? "signal-ready" : "signal-idle"}>
-                  <i /> {apiOnline === null ? "VERIFICANDO API" : apiOnline ? "API CONECTADA" : "API SIN RESPUESTA"}
-                </span>
-                <span className={overlayOnline ? "signal-ready" : "signal-air"}>
-                  <i /> {overlayOnline ? "OVERLAY ACTIVO" : "OVERLAY SIN SEÑAL"}
-                </span>
-              </div>
-            </section>
-            <section className="live-layout">
-              <div className="deck">
-                <h2>Control en vivo</h2>
-                <ClockControl
-                  snapshot={snapshot}
-                  control={control}
-                  disabled={!activeMatch}
-                />
-                <ScoreControl
-                  snapshot={snapshot}
-                  control={control}
-                  disabled={!activeMatch}
-                />
-                <details className="match-presets">
-                  <summary>Fases del partido</summary>
-                  <div className="scene-row">
-                    {[
-                      ["inicio", "Inicio"],
-                      ["juego", "Partido en juego"],
-                      ["descanso", "Medio tiempo"],
-                      ["segundo_tiempo", "Segundo tiempo"],
-                      ["final", "Final del partido"],
-                    ].map(([key, label]) => (
-                      <button
-                        key={key}
-                        className="scene"
-                        onClick={() => control("preset", { preset: key })}
-                      >
-                        {label}
-                      </button>
-                    ))}
-                  </div>
-                </details>
-                <details className="secondary-controls">
-                  <summary>Estadísticas del partido</summary>
-                  <StatsControl snapshot={snapshot} control={control} disabled={!activeMatch} />
-                </details>
-                <section className="cue-console" aria-label="Cola de gráficos">
-                  <div className="cue-console-heading">
-                    <div>
-                      <span>SIGUIENTE GRÁFICO</span>
-                      <h3>{selectedCue ? selectedCue.label : "Cola vacía"}</h3>
-                    </div>
-                    <b>{cueList.length} EN COLA</b>
-                  </div>
-                  {cueList.length ? (
-                    <div className="cue-list">
-                      {cueList.map((cue, index) => (
-                        <div
-                          key={cue.id}
-                          className={`cue-item ${selectedCue?.id === cue.id ? "cue-selected" : ""}`}
-                        >
-                          <button
-                            className="cue-select"
-                            onClick={() => setSelectedCueId(cue.id)}
-                          >
-                            <span>{String(index + 1).padStart(2, "0")}</span>
-                            <strong>{cue.label}</strong>
-                            {cue.duration ? <small>{cue.duration}s</small> : <small>MANUAL</small>}
-                          </button>
-                          <button
-                            className="cue-remove"
-                            aria-label={`Quitar ${cue.label} de la cola`}
-                            onClick={() => removeCue(cue.id)}
-                          >
-                            ×
-                          </button>
-                        </div>
-                      ))}
-                    </div>
-                  ) : (
-                    <p className="cue-empty">
-                      Elige una tarjeta de la biblioteca para prepararla antes de emitir.
-                    </p>
-                  )}
-                  <div className="cue-actions">
-                    <button
-                      className="take-button"
-                      disabled={!selectedCue || !activeMatch}
-                      onClick={takeCue}
-                    >
-                      <span>Emitir gráfico</span>
-                      <b>{selectedCue?.duration ? `${selectedCue.duration}s` : "AL AIRE"}</b>
-                    </button>
-                    <button
-                      className="outline"
-                      disabled={!cueList.length}
-                      onClick={() => {
-                        setCueList([]);
-                        setSelectedCueId("");
-                      }}
-                    >
-                      Vaciar cola
-                    </button>
-                  </div>
-                </section>
-                <section className="graphic-library" aria-label="Biblioteca de gráficos">
-                  <div className="library-heading">
-                    <div>
-                      <span>BIBLIOTECA DE GRAFICOS</span>
-                      <p>Elige una categoría, prepara el gráfico y pulsa Emitir gráfico.</p>
-                    </div>
-                  </div>
-                  <div className="library-tabs" role="tablist" aria-label="Categorías de gráficos">
-                    {graphicGroups.map((group) => (
-                      <button
-                        key={group.id}
-                        type="button"
-                        role="tab"
-                        aria-selected={libraryGroup === group.id}
-                        className={`library-tab ${libraryGroup === group.id ? "active" : ""}`}
-                        onClick={() => setLibraryGroup(group.id)}
-                      >
-                        {group.label}
-                        <small>{group.types.length}</small>
-                      </button>
-                    ))}
-                  </div>
-                  <p className="library-context">{activeGraphicGroup.hint}</p>
-                  <div className="deck-grid graphics-grid">
-                  {deck.filter(([type]) => activeGraphicGroup.types.includes(type)).map((item) => {
-                    const [type, label, layer] = item;
-                    const current =
-                      layer === "main"
-                        ? graphics.main
-                        : layer === "lower"
-                          ? graphics.lowerThird
-                          : layer === "event"
-                            ? graphics.temporary
-                            : layer === "sponsors"
-                              ? graphics.sponsorBugVisible || sponsorOnAir
-                                ? { type: "sponsors" }
-                                : null
-                              : graphics.scoreboardVisible
-                                ? { type: "scoreboard" }
-                                : null;
-                    const active = current?.type === type;
-                    return (
-                      <button
-                        key={type}
-                        disabled={!activeMatch}
-                        className={`deck-key ${active ? "on-air" : ""} ${selectedCue?.type === type ? "queued" : ""}`}
-                        onClick={() => cueGraphic(item)}
-                      >
-                        <span>{active ? "● EN AIRE" : selectedCue?.type === type ? "EN COLA" : "PREPARAR"}</span>
-                        {label}
-                      </button>
-                    );
-                  })}
-                  </div>
-                </section>
-                <section className="operator-actions" aria-label="Acciones de operación">
-                  <div className="operator-actions-heading">
-                    <span>OPERACIÓN Y SEGURIDAD</span>
-                    <p>Controles de recuperación; no preparan un gráfico.</p>
-                  </div>
-                  <div className="deck-grid operator-actions-grid">
-                  <button
-                    className="deck-key danger-key"
-                    disabled={!activeMatch}
-                    onClick={() => control("hide_graphic")}
-                  >
-                    Ocultar gráfico actual
-                  </button>
-                  <button
-                    className="deck-key"
-                    disabled={!activeMatch}
-                    onClick={() => control("clear_graphics")}
-                  >
-                    Limpiar gráficos
-                    <span>CONSERVA MARCADOR</span>
-                  </button>
-                  <button
-                    className="deck-key undo-key"
-                    disabled={!activeMatch || !events.length}
-                    onClick={undoLastAction}
-                  >
-                    Deshacer última acción
-                    <span>Z · RESTAURA DATOS</span>
-                  </button>
-                  <button
-                    className="deck-key danger-key"
-                    disabled={!activeMatch}
-                    onClick={() => {
-                      if (
-                        window.confirm(
-                          "¿Ocultar todas las capas sin borrar datos?",
-                        )
-                      )
-                        control("hide_all");
-                    }}
-                  >
-                    OCULTAR TODO
-                  </button>
-                  <button
-                    className="deck-key"
-                    disabled={!activeMatch}
-                    onClick={() => control("clock_start")}
-                  >
-                    Iniciar cronómetro
-                  </button>
-                  <button
-                    className="deck-key"
-                    disabled={!activeMatch}
-                    onClick={() => control("clock_pause")}
-                  >
-                    Pausar cronómetro
-                  </button>
-                  </div>
-                </section>
-              </div>
-              <div className="live-monitor-column">{sponsorDeckPanel}</div>
-            </section>
-            <section className="history">
-              <div className="history-heading">
-                <h2>Acciones recientes</h2>
-                <button className="outline" disabled={!events.length} onClick={undoLastAction}>
-                  Deshacer
-                </button>
-              </div>
-              {events.slice(0, 7).map((event) => (
-                <p key={event._id}>
-                  <b>{event.type.replace(/_/g, " ")}</b>
-                  <span>{event.minute ?? 0}'</span>
-                </p>
-                ))}
-            </section>
-            <section className="shortcut-guide">
-              <div>
-                <span>TECLADO / STREAM DECK</span>
-                <p>Asigna estas teclas a botones de Stream Deck o usa el enlace remoto desde un teléfono.</p>
-              </div>
-              <div className="shortcut-list">
-                {[["ESPACIO", "Reloj"], ["H / V", "Gol"], ["M", "Marcador"], ["T", "TAKE"], ["Z", "Deshacer"], ["ESC", "Ocultar"]].map(([key, label]) => <span key={key}><kbd>{key}</kbd>{label}</span>)}
-              </div>
-            </section>
-          </>
-        ) : tab === "theme" ? (
+        {tab === "theme" ? (
           <ThemeManager key={selected._id} tournament={selected} onSaved={load} say={say} />
         ) : (
           <section className="event-configuration">
@@ -1508,36 +1001,6 @@ function Dashboard({ admin, setAdmin }) {
         )}
       </section>
       {deleteOpen && <div className="delete-event-backdrop"><section className="delete-event-dialog" role="dialog" aria-modal="true" aria-labelledby="delete-event-title"><h2 id="delete-event-title">Eliminar {selected.name}</h2><p>Esta acción es irreversible. Se eliminaran los partidos e historial del evento. Tus equipos, jugadores, auspiciantes y archivos compartidos se conservan.</p><form onSubmit={event => { event.preventDefault(); deleteTournament(); }}><label>Escribe el nombre del evento para confirmar<input autoFocus value={deleteConfirmation} disabled={deleteBusy} onChange={event => setDeleteConfirmation(event.target.value)} autoComplete="off" /></label><p className="delete-event-name">{selected.name}</p>{deleteError && <p className="brand-error" role="alert">{deleteError}</p>}<div className="delete-event-actions"><button type="button" className="outline" disabled={deleteBusy} onClick={() => setDeleteOpen(false)}>Cancelar</button><button type="submit" className="danger" disabled={deleteBusy || deleteConfirmation.trim() !== selected.name}>{deleteBusy ? 'Eliminando…' : 'Eliminar definitivamente'}</button></div></form></section></div>}
-      {previewOpen && (
-        <div className="preview-modal" onClick={() => setPreviewOpen(false)}>
-          <section role="dialog" aria-modal="true" aria-labelledby="graphics-check-title" onClick={(event) => event.stopPropagation()}>
-            <header>
-              <div>
-                <span className="eyebrow">COMPROBACIÓN OPCIONAL</span>
-                <h2 id="graphics-check-title">Gráficos de OBS · 1920 × 1080</h2>
-              </div>
-              <button className="outline" onClick={() => setPreviewOpen(false)}>
-                Cerrar
-              </button>
-            </header>
-            <ResponsivePreview snapshot={snapshot} className="preview-modal-frame" />
-            <p>
-              Comprueba la posición de los gráficos. El video y el audio de la
-              transmisión se supervisan en OBS.
-            </p>
-          </section>
-        </div>
-      )}
-      {picker && (
-        <EventPicker
-          title={picker.label}
-          teams={teams}
-          players={players}
-          onCancel={() => setPicker(null)}
-          onSubmit={sendEvent}
-          submitLabel={picker.queueItem ? "Agregar a cola" : "Poner al aire"}
-        />
-      )}
     </main>
   );
 }
@@ -1668,63 +1131,6 @@ function ThemeManager({ tournament, onSaved, say }) {
         </section>
       </form>
     </section>
-  );
-}
-
-function EventPicker({ title, teams, players, onCancel, onSubmit, submitLabel }) {
-  const [team, setTeam] = useState(teams[0]?._id || "");
-  const [player, setPlayer] = useState("");
-  const teamPlayers = players.filter(
-    (p) => p.team === team || p.team?._id === team,
-  );
-  const submit = (e) => {
-    e.preventDefault();
-    const selected = players.find((p) => p._id === player);
-    onSubmit({
-      team,
-      player: player || undefined,
-      playerName: selected?.sportsName || selected?.fullName || "",
-      name: selected?.sportsName || selected?.fullName || "",
-    });
-  };
-  return (
-    <div className="modal-backdrop">
-      <form className="modal" onSubmit={submit}>
-        <h2>{title}</h2>
-        <p>
-          Selecciona el equipo y, si ya está registrado, el jugador. El nombre
-          nunca se escribe durante la transmisión.
-        </p>
-        <select
-          value={team}
-          onChange={(e) => {
-            setTeam(e.target.value);
-            setPlayer("");
-          }}
-          required
-        >
-          {teams.map((t) => (
-            <option key={t._id} value={t._id}>
-              {t.name}
-            </option>
-          ))}
-        </select>
-        <select value={player} onChange={(e) => setPlayer(e.target.value)}>
-          <option value="">Sin jugador / mostrar equipo</option>
-          {teamPlayers.map((p) => (
-            <option key={p._id} value={p._id}>
-              #{p.number || "—"} · {p.sportsName || p.fullName}
-            </option>
-          ))}
-        </select>
-        <div className="modal-actions">
-          <button type="button" className="outline" onClick={onCancel}>
-            Cancelar
-          </button>
-          <button>{submitLabel}</button>
-        </div>
-      </form>
-    </div>
   );
 }
 

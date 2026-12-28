@@ -45,62 +45,129 @@ beforeEach(() => {
 });
 afterEach(() => { jest.restoreAllMocks(); });
 
-test('el control deportivo no monta monitores y permite comprobar gráficos solo a pedido', async () => {
-  const { container } = render(<App />);
+const openLive = async () => {
+  render(<App />);
   fireEvent.click(await screen.findByRole('button', { name: 'Control en vivo' }));
-  expect(container.querySelector('.preview-panel')).toBeNull();
-  expect(container.querySelector('.preview-frame')).toBeNull();
-  expect(screen.getByRole('region', { name: 'Control de publicidad' })).toBeInTheDocument();
-  expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
-  fireEvent.click(screen.getByRole('button', { name: 'Más' }));
-  fireEvent.click(screen.getByRole('button', { name: 'Ver salida de OBS' }));
-  const dialog = screen.getByRole('dialog', { name: 'Gráficos de OBS · 1920 × 1080' });
-  expect(dialog).toBeInTheDocument();
-  fireEvent.click(within(dialog).getByRole('button', { name: 'Cerrar' }));
-  expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+};
+const panel = name => fireEvent.click(within(screen.getByRole('navigation', { name: 'Consola' })).getByRole('button', { name }));
+
+test('la computadora muestra monitores, teclas y Emitir a la vez, sin enviar nada al abrir', async () => {
+  mockLiveMatch();
+  await openLive();
+  expect(await screen.findByRole('button', { name: /^Gol LOC/i })).toBeInTheDocument();
+  expect(screen.getByRole('region', { name: 'Reloj del partido' })).toBeInTheDocument();
+  for (const name of ['Gráficos', 'Publicidad', 'Repetición', 'Partido']) {
+    panel(name);
+    expect(screen.getByRole('button', { name: /^Previa/ })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /^Gol LOC/i })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: 'Emitir' })).toBeInTheDocument();
+  }
   expect(global.fetch.mock.calls.some(([, options]) => options?.method && options.method !== 'GET')).toBe(false);
 });
 
-test('el control de eventos generales también elimina la vista previa permanente', async () => {
+test('un evento general abre en Gráficos y no ofrece Partido', async () => {
   const original = global.fetch;
   global.fetch = jest.fn(async (url, options) => {
     if (url.endsWith('/tournaments')) return { ok: true, status: 200, json: async () => [{ _id: 'cup', name: 'Evento de prueba', mode: 'general' }] };
     if (url.endsWith('/overlay-state')) return { ok: true, status: 200, json: async () => ({ mode: 'general', graphics: {}, broadcast: { scenes: [] } }) };
     return original(url, options);
   });
-  const { container } = render(<App />);
-  fireEvent.click(await screen.findByRole('button', { name: 'Control en vivo' }));
-  expect(container.querySelector('.preview-panel')).toBeNull();
-  expect(screen.queryByRole('heading', { name: 'Salida de la transmisión' })).not.toBeInTheDocument();
-  expect(screen.getByRole('region', { name: 'Control de publicidad' })).toBeInTheDocument();
-  fireEvent.click(screen.getByRole('button', { name: /Salida OBS/ }));
-  expect(screen.getByRole('dialog', { name: 'Gráficos de OBS · 1920 × 1080' })).toBeInTheDocument();
+  await openLive();
+  const nav = within(await screen.findByRole('navigation', { name: 'Consola' }));
+  expect(nav.getByRole('button', { name: 'Gráficos' })).toHaveAttribute('aria-current', 'page');
+  expect(nav.queryByRole('button', { name: 'Partido' })).not.toBeInTheDocument();
 });
 
-test('el control móvil cambia de pantalla sin perder el evento activo', async () => {
-  render(<App />);
-  fireEvent.click(await screen.findByRole('button', { name: 'Control en vivo' }));
-  expect(within(screen.getByRole('navigation', { name: 'Pantallas de control en vivo' })).getByRole('button', { name: 'Inicio' })).toHaveAttribute('aria-pressed', 'true');
-  fireEvent.click(screen.getByRole('button', { name: 'Partido' }));
-  expect(screen.getByRole('button', { name: 'Partido' })).toHaveAttribute('aria-pressed', 'true');
-  fireEvent.click(screen.getByRole('button', { name: 'Publicidad' }));
-  expect(screen.getByRole('button', { name: 'Publicidad' })).toHaveAttribute('aria-pressed', 'true');
-  expect(screen.getByRole('region', { name: 'Control de publicidad' })).toBeInTheDocument();
-  fireEvent.click(screen.getByRole('button', { name: 'Audio' }));
-  expect(screen.getByRole('button', { name: 'Audio' })).toHaveAttribute('aria-pressed', 'true');
-  expect(screen.getByRole('heading', { name: 'Copa de prueba' })).toBeInTheDocument();
+describe('consola del teléfono', () => {
+  beforeEach(() => { localStorage.clear(); window.matchMedia = jest.fn(() => ({ matches: false, addEventListener() {}, removeEventListener() {} })); });
+  afterEach(() => { delete window.matchMedia; });
+  const open = async () => {
+    mockLiveMatch();
+    const original = global.fetch;
+    global.fetch = jest.fn((url, options) => {
+      const ok = data => Promise.resolve({ ok: true, status: 200, json: async () => data });
+      if (url.endsWith('/obs/output')) return ok({ tournament: { id: 'cup', name: 'Copa de prueba', active: true }, connected: true, applied: true, stateConfirmed: true, seenStateRevision: 1, revision: 1 });
+      if (url.endsWith('/obs/audio')) return ok({ connected: true, sourceAvailable: true, muted: false, replay: {} });
+      return original(url, options);
+    });
+    render(<App />);
+    fireEvent.click(await screen.findByRole('button', { name: 'Control en vivo' }));
+    await waitFor(() => expect(screen.getByRole('button', { name: /^Gol LOC/i })).toBeEnabled());
+  };
+
+  test('cambia de pantalla sin perder el evento', async () => {
+    await open();
+    const nav = within(screen.getByRole('navigation', { name: 'Consola' }));
+    expect(nav.getByRole('button', { name: 'Vivo' })).toHaveAttribute('aria-current', 'page');
+    for (const name of ['Partido', 'Gráficos', 'Publicidad', 'Repetición']) {
+      fireEvent.click(nav.getByRole('button', { name }));
+      expect(nav.getByRole('button', { name })).toHaveAttribute('aria-current', 'page');
+      expect(screen.getByRole('heading', { name: 'Copa de prueba' })).toBeInTheDocument();
+    }
+    expect(screen.getByRole('region', { name: 'Audio del campo' })).toBeInTheDocument();
+  });
+
+  test('un gol pide confirmación y un doble toque lo suma una sola vez', async () => {
+    await open();
+    fireEvent.click(screen.getByRole('button', { name: /^Gol LOC/i }));
+    expect(liveMatch.actions).toEqual([]);
+    expect(screen.getByText(/pasa de 0-0 a 1-0/)).toBeInTheDocument();
+    const commit = screen.getByRole('button', { name: 'Sumar gol sin goleador' });
+    fireEvent.click(commit); fireEvent.click(commit);
+    await waitFor(() => expect(screen.queryByRole('dialog')).not.toBeInTheDocument());
+    expect(liveMatch.actions).toEqual(['goal_home']);
+  });
+
+  test('si el servidor rechaza el gol, la confirmación sigue abierta', async () => {
+    await open();
+    liveMatch.controlFails = true;
+    fireEvent.click(screen.getByRole('button', { name: /^Gol LOC/i }));
+    fireEvent.click(screen.getByRole('button', { name: 'Sumar gol sin goleador' }));
+    expect((await screen.findAllByText(/Servidor caído/)).length).toBeGreaterThan(0);
+    expect(screen.getByRole('dialog')).toBeInTheDocument();
+  });
+
+  test('preparar un gráfico no toca la salida; solo Emitir lo envía', async () => {
+    await open();
+    expect(screen.getByRole('button', { name: 'Emitir' })).toBeDisabled();
+    fireEvent.click(screen.getByRole('button', { name: /^Revisión VAR/ }));
+    expect(screen.getByRole('button', { name: 'Previa: Revisión VAR' })).toBeInTheDocument();
+    expect(liveMatch.actions).toEqual([]);
+    fireEvent.click(screen.getByRole('button', { name: 'Emitir' }));
+    await waitFor(() => expect(liveMatch.actions).toEqual(['graphic']));
+    await waitFor(() => expect(screen.getByRole('button', { name: 'Emitir' })).toBeDisabled());
+  });
+
+  test('ajustar un reloj en marcha lo deja corriendo', async () => {
+    await open();
+    fireEvent.click(screen.getByRole('button', { name: /^Iniciar/ }));
+    await waitFor(() => expect(screen.getByRole('button', { name: /^Pausar/ })).toBeEnabled());
+    fireEvent.click(screen.getByRole('button', { name: 'Partido' }));
+    fireEvent.click(screen.getByRole('button', { name: '+10 s' }));
+    await waitFor(() => expect(liveMatch.actions).toEqual(['clock_start', 'clock_add', 'clock_start']));
+  });
+
+  test('sin conexión bloquea las teclas y no reenvía nada al volver', async () => {
+    await open();
+    const original = global.fetch;
+    global.fetch = jest.fn(() => Promise.reject(new Error('sin red')));
+    expect(await screen.findByText('Sin conexión con la web', {}, { timeout: 4500 })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /^Gol LOC/i })).toBeDisabled();
+    global.fetch = original;
+    fireEvent.click(screen.getByRole('button', { name: 'Reintentar ahora' }));
+    await waitFor(() => expect(screen.queryByText('Sin conexión con la web')).not.toBeInTheDocument());
+    expect(liveMatch.actions).toEqual([]);
+  }, 10000);
 });
 
 test('media se prepara en configuración y no ocupa el control en vivo', async () => {
-  render(<App />);
-  fireEvent.click(await screen.findByRole('button', { name: 'Control en vivo' }));
-  expect(screen.getByRole('region', { name: 'Control de publicidad' })).toBeInTheDocument();
+  await openLive();
   expect(screen.queryByText(/Media y motion graphics/)).not.toBeInTheDocument();
   fireEvent.click(screen.getByRole('button', { name: 'Configurar evento' }));
   fireEvent.click(screen.getByRole('button', { name: 'Archivos y capas' }));
   expect(await screen.findByText(/Media y motion graphics/)).toBeInTheDocument();
   expect(screen.getByText(/Media y motion graphics/).parentElement).toHaveAttribute('open');
-  expect(screen.queryByRole('region', { name: 'Control de publicidad' })).not.toBeInTheDocument();
+  expect(screen.queryByRole('navigation', { name: 'Consola' })).not.toBeInTheDocument();
 });
 
 test('el evento se elimina con confirmación visible y desaparece del listado', async () => {
@@ -177,7 +244,7 @@ test('la selección de auspiciantes pertenece a la configuración del evento', a
 
 test('el menú permite acceder a torneo, enlaces y cierre de sesión', async () => {
   render(<App />);
-  fireEvent.click(await screen.findByRole('button', { name: 'Control en vivo' }));
+  fireEvent.click(await screen.findByRole('button', { name: 'Configurar evento' }));
   const more = await screen.findByRole('button', { name: 'Más' });
   expect(more).toHaveAttribute('aria-expanded', 'false');
   fireEvent.click(more);
@@ -194,3 +261,87 @@ test('un fallo de conexión se comunica sin afirmar que está sincronizado', asy
   await waitFor(() => expect(screen.getByText('Sin conexión')).toBeInTheDocument());
   expect(screen.queryByText(/Sincronizado/)).not.toBeInTheDocument();
 });
+
+const liveMatch = { controlFails: false };
+const mockLiveMatch = () => {
+  const original = global.fetch;
+  let running = false;
+  liveMatch.actions = [];
+  liveMatch.controlFails = false;
+  const state = () => ({ tournamentId: 'cup', revision: 1, graphics: {}, match: { id: 'm1', homeTeam: { id: 'h', name: 'Local', code: 'LOC' }, awayTeam: { id: 'a', name: 'Visita', code: 'VIS' }, score: { home: 0, away: 0 }, clock: { running, elapsedSeconds: 0, startedAt: null, period: 'Primer tiempo' } } });
+  const ok = data => ({ ok: true, status: 200, json: async () => data });
+  global.fetch = jest.fn(async (url, options) => {
+    if (url.endsWith('/tournaments')) return ok([{ _id: 'cup', name: 'Copa de prueba', activeMatch: { _id: 'm1' } }]);
+    if (url.includes('/matches?tournament=')) return ok([{ _id: 'm1', homeTeam: { _id: 'h', name: 'Local' }, awayTeam: { _id: 'a', name: 'Visita' }, clock: { running: false } }]);
+    if (url.endsWith('/overlay-state')) return ok(state());
+    if (url.endsWith('/matches/m1/control')) {
+      const { action } = JSON.parse(options.body);
+      liveMatch.actions.push(action);
+      if (liveMatch.controlFails) return { ok: false, status: 503, json: async () => ({ message: 'Servidor caído' }) };
+      if (action === 'clock_start') running = true;
+      if (action === 'clock_pause') running = false;
+      return ok({ snapshot: state() });
+    }
+    return original(url, options);
+  });
+};
+
+test('Espacio alterna el reloj también después de pulsar una tecla de la consola', async () => {
+  mockLiveMatch();
+  await openLive();
+  for (const expected of [['clock_start'], ['clock_start', 'clock_pause'], ['clock_start', 'clock_pause', 'clock_start']]) {
+    const key = await screen.findByRole('button', { name: expected.length % 2 ? /^Iniciar.*en pausa/ : /^Pausar.*en marcha/i });
+    fireEvent.keyDown(key, { key: ' ' });
+    await waitFor(() => expect(liveMatch.actions).toEqual(expected));
+  }
+});
+
+test('un gráfico que el servidor rechaza permanece en la cola hasta emitirse', async () => {
+  mockLiveMatch();
+  await openLive();
+  await screen.findByRole('button', { name: /^Gol LOC/i });
+  panel('Gráficos');
+  const queued = () => screen.queryByRole('button', { name: 'Quitar Revisión VAR de la cola' });
+  const take = () => screen.getByRole('button', { name: 'Emitir' });
+  const prepare = screen.getAllByRole('button', { name: /^Revisión VAR/ })[0];
+  await waitFor(() => expect(prepare).toBeEnabled());
+  fireEvent.click(prepare);
+  expect(queued()).toBeInTheDocument();
+  liveMatch.controlFails = true;
+  fireEvent.click(take());
+  expect(await screen.findByText(/Servidor caído/)).toBeInTheDocument();
+  expect(queued()).toBeInTheDocument();
+  expect(screen.queryByText(/enviado al aire/)).not.toBeInTheDocument();
+  liveMatch.controlFails = false;
+  await waitFor(() => expect(take()).toBeEnabled());
+  fireEvent.click(take());
+  await waitFor(() => expect(queued()).not.toBeInTheDocument());
+});
+
+test('H y V abren el gol de su equipo; con la ventana abierta los atajos no actúan', async () => {
+  mockLiveMatch();
+  await openLive();
+  await screen.findByRole('button', { name: /^Gol LOC/i });
+  fireEvent.keyDown(document.body, { key: 'v' });
+  expect(await screen.findByRole('dialog', { name: 'Gol de Visita' })).toBeInTheDocument();
+  fireEvent.keyDown(document.body, { key: ' ' });
+  fireEvent.keyDown(document.body, { key: 'h' });
+  expect(screen.getByRole('dialog', { name: 'Gol de Visita' })).toBeInTheDocument();
+  expect(liveMatch.actions).toEqual([]);
+  fireEvent.click(screen.getByRole('button', { name: 'Cerrar' }));
+  fireEvent.keyDown(document.body, { key: 'h' });
+  expect(await screen.findByRole('dialog', { name: 'Gol de Local' })).toBeInTheDocument();
+  fireEvent.click(screen.getByRole('button', { name: 'Sumar gol sin goleador' }));
+  await waitFor(() => expect(liveMatch.actions).toEqual(['goal_home']));
+});
+
+test('el panel deportivo recibe los cambios hechos desde otro dispositivo', async () => {
+  mockLiveMatch();
+  const original = global.fetch;
+  let home = 0;
+  global.fetch = jest.fn((url, options) => url.endsWith('/overlay-state') ? Promise.resolve({ ok: true, status: 200, json: async () => ({ tournamentId: 'cup', revision: 1 + home, graphics: {}, match: { id: 'm1', score: { home, away: 0 }, clock: {} } }) }) : original(url, options));
+  await openLive();
+  expect(await screen.findByRole('button', { name: /^Abrir partido. Local 0/ })).toBeInTheDocument();
+  home = 1;
+  expect(await screen.findByRole('button', { name: /^Abrir partido. Local 1/ }, { timeout: 4500 })).toBeInTheDocument();
+}, 10000);

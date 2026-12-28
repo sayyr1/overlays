@@ -11,9 +11,10 @@ export const pauseClock = (clock, now = Date.now()) => ({
   running: false
 });
 
+// Starting a running clock keeps its original mark, so a repeated order is harmless.
 export const startClock = (clock, now = new Date()) => ({
   ...clock,
-  startedAt: now,
+  startedAt: clock?.running && clock?.startedAt ? clock.startedAt : now,
   running: true
 });
 

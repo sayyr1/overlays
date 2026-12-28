@@ -1,0 +1,129 @@
+# Control en vivo: auditoría UX y consola
+
+Estado: **dirección A implementada** en `frontend/src/components/console/`, sin desplegar. Fecha: 28 de diciembre de 2026.
+
+La auditoría describe el panel anterior. Lo que cambió respecto al diseño está en [Resultado](#resultado).
+
+Pantallas: [lienzo de diseño](https://claude.ai/artifact/SAUfiXqfuT2LLwjH3aCH8n) (privado de la cuenta que lo creó).
+
+## Veredicto
+
+La tarea es operar una transmisión con una mano, sin emitir nada por error y sabiendo siempre qué está al aire. El panel actual **necesita revisión**: funciona, pero no muestra lo que se va a emitir y se desarma con el teléfono en horizontal.
+
+**Primer arreglo:** la vista horizontal. Hoy, al girar el teléfono, los controles del directo quedan fuera de la primera pantalla.
+
+**Método:** una sola revisión del código y de la interfaz en Chrome, a 390 × 844 y 844 × 390, con una API simulada y datos ficticios. No hubo operadores reales, teléfono físico, OBS ni producción. Lo medido tiene confianza alta; el efecto sobre el operador es una predicción.
+
+## Hallazgos
+
+| Prioridad | Principio | Evidencia | Confianza | Cambio | Consecuencia si no se corrige |
+|---|---|---|---|---|---|
+| Mayor | Controles frecuentes al alcance | En horizontal se carga la vista de escritorio: página de 4.198 px y 118 controles. "Pausar" está a 790 px, "Emitir gráfico" a 1.468 y "Rotar logos" a 3.384, en una pantalla de 390 | Alta | Diseño horizontal propio, sin desplazamiento | Hay que buscar el control mientras corre la jugada |
+| Mayor | Ver antes de emitir | El gráfico preparado no se dibuja. "Ver salida de OBS" solo muestra lo que ya está al aire y tapa los controles | Alta | Dos monitores: Previa y Al aire | Los errores se descubren en pantalla |
+| Mayor | Un color, un significado | El amarillo indica selección, acción principal y reloj en marcha. "Activo" es verde y el rojo indica peligro | Alta | Rojo solo al aire, verde en previa, blanco para emitir, ámbar para avisos | No se distingue de un vistazo qué ve la audiencia |
+| Mayor | Prevención proporcional al riesgo | En Inicio, un gol se suma con un toque y sin deshacer cerca. El control remoto pide dos | Alta | Hoja de confirmación y "Deshacer" en Vivo | Un roce cambia el marcador en directo |
+| Mayor | Frecuencia de uso | Gráficos no está en la barra inferior: son 4 toques desde Inicio. "Emitir" queda por encima de las tarjetas | Alta | Pestaña propia y barra "Emitir" fija abajo | Los gráficos llegan tarde |
+| Mayor | Estado siempre visible | Marcador y tiempo no aparecen en Publicidad, Repeticiones ni Audio | Alta | Marcador y reloj fijos en todas las pantallas | Hay que cambiar de pantalla para saber el minuto |
+| Mayor | Legibilidad | Textos desde 9 px. Miden menos de 12 px 17 de 26 en Inicio y 20 de 31 en Repeticiones | Alta | Mínimo de 12 px en la consola | Cuesta leer en exteriores y con prisa |
+| Menor | Reconocer en vez de recordar | Los anuncios tienen logos de 44 px, sin miniatura ni duración, y todos los botones pesan igual | Alta | Miniatura, duración, tiempo restante e interruptor de pauta | Es más fácil lanzar la pieza equivocada |
+| Menor | Entrada adecuada a la tarea | Corregir el reloj exige escribir el total en segundos en un cuadro del navegador | Alta | Campos de minutos y segundos | Obliga a calcular bajo presión |
+
+**Conviene conservar:** la asignación explícita del evento a OBS, el aviso "Overlay confirmado", el bloqueo sin conexión, el estado de las órdenes pendientes, las teclas favoritas y las teclas de repetición.
+
+## Tres direcciones para la pantalla principal
+
+| Dirección | Ventaja | Costo | Cuándo elegirla |
+|---|---|---|---|
+| **A. Mesa con monitores** (recomendada) | Previa, salida, marcador y 12 teclas en una pantalla | Teclas de 90 px de alto; monitores pequeños | Una sola persona lo opera todo |
+| B. Teclado completo | Teclas de 118 px | La previa queda a un toque: se emite sin verla | Hay otro monitor a la vista |
+| C. Escaleta | Muestra qué sigue y encaja con pautas cerradas | Menos rápida ante lo imprevisto; guardar la escaleta requiere desarrollo | Presentaciones y eventos con guion |
+
+Recomiendo A porque es la única que mantiene la previa a la vista junto a las teclas rápidas.
+
+## Navegación
+
+```text
+Vivo         Monitores, marcador, teclas y Emitir
+Partido      Reloj, períodos, goles, tarjetas, estadísticas
+Gráficos     Eventos y rótulos, Pantallas, Escenas, Media, cola
+Publicidad   Pieza al aire, marcas, rotación, tanda
+Repetición   Guardar, clips, captura, audio del campo
+···  (Más)   Evento en OBS, enlaces, bibliotecas, configuración, salir
+```
+
+En eventos generales no hay "Partido": sus gráficos guardados están en Vivo y en Gráficos. En horizontal, la barra inferior se convierte en un riel a la izquierda. En la computadora, los monitores, las teclas y "Emitir" quedan fijos y las demás pantallas se abren en un panel a la derecha.
+
+| Tarea, desde la pantalla inicial | Hoy | Propuesta |
+|---|---|---|
+| Sumar un gol | 1, sin confirmar | 2, confirmado y sin goleador; 3 con goleador |
+| Emitir un gráfico que está en las teclas | 4 | 2, con previa; 4 si hay que elegir jugador |
+| Emitir otro gráfico | 4 | 3, o 4 si cambia de categoría |
+| Deshacer la última acción | Solo desde la pantalla Gráficos | 1 |
+
+Son toques contados sobre las pantallas, no tiempos medidos.
+
+## Reglas de seguridad
+
+- **Gráficos:** el primer toque prepara; solo "Emitir" los saca al aire.
+- **Gol:** pide confirmación y muestra el marcador resultante.
+- **Reloj, logos y silenciar:** un toque, porque se revierten con otro.
+- **Tanda y anuncios:** un toque; salen al aire de inmediato y se detienen desde Publicidad.
+- **Limpiar:** mantener pulsado.
+- **Rojo:** aparece cuando el servidor acepta el cambio, no al tocar. "Overlay confirmado" sigue indicando que OBS lo recibió.
+- **Sin conexión:** teclas bloqueadas, último estado con su antigüedad y ningún reenvío automático.
+
+## Qué es visual y qué requiere desarrollo
+
+**Solo frontend, con la API actual**
+
+- Navegación, colores, tamaños y vista horizontal.
+- Monitores. Al aire usa `OverlayComposition`; Previa usa el mismo componente con una copia local del estado.
+- Marcador fijo, confirmación de gol, deshacer y pulsación larga.
+- Activar o desactivar marcas, duración, tiempo restante y avance de la tanda.
+- Miniaturas de video a partir de Cloudinary. *Falta comprobarlo con archivos reales.*
+- Hasta 12 teclas favoritas.
+
+**Desarrollo adicional, fuera de este rediseño**
+
+| Función | Por qué |
+|---|---|
+| Ver la cámara o el programa real | Los monitores solo muestran gráficos. El puente tendría que enviar capturas de OBS |
+| Miniaturas de repeticiones | Los clips están en la computadora de casa |
+| Elegir anuncios de una tanda o saltar al siguiente | `sponsorDeck` guarda la secuencia completa |
+| Escaleta o cola compartida | La cola vive hoy en el navegador |
+| Aviso de varios operadores a la vez | No hay registro de quién opera |
+| Instalar como aplicación | Faltan manifiesto y ajustes de caché |
+
+## Resultado
+
+Las cuatro fases están hechas. No cambiaron la API, el puente, las URL de OBS ni los gráficos `tv-*`.
+
+La computadora usa la misma consola desde 1000 × 501 px:
+
+- Conserva los atajos: Espacio, H, V, M, T, Z y Esc. No actúan con una ventana abierta. Solo existen en fútbol.
+- "Acciones recientes" y la lista de atajos están en Partido.
+- **Fases del partido** se llama ahora Escenas, dentro de Gráficos. Antes salía al aire con un clic; ahora se prepara y se emite.
+- **Limpiar** y **Ocultar todo** se mantienen pulsados con el ratón.
+
+Diferencias con el diseño:
+
+- **Publicidad** separa Videos y Logos, porque una misma marca puede tener ambas piezas.
+- **Correcciones** de marcador y tarjetas quedan detrás de "Corregir datos", para evitar roces.
+- **Ajustar el reloj** lo pausa en el servidor. La consola lo inicia otra vez si estaba corriendo; son dos órdenes y puede perderse hasta un segundo.
+- **La previa omite la publicidad** para que el gráfico se vea, y avisa si la pauta lo va a tapar.
+- **Tipografía** del sistema, sin descargar fuentes.
+- Los avisos aparecen sobre el encabezado y no desplazan las teclas.
+
+Comprobado en Chrome con una API simulada: 390 × 844, 390 × 664, 360 × 640, 320 × 568, 844 × 390, 667 × 331, 820 × 1180, 1000 × 501, 1024 × 768, 1366 × 650, 1366 × 768, 1440 × 850 y 1920 × 950. En pantallas de menos de unos 670 px de alto, la última fila de teclas puede requerir un desplazamiento corto. En la computadora ocurre con ventanas de unos 500 px de alto.
+
+**Pendiente:** teléfono real, OBS, puente, producción y miniaturas de videos reales de Cloudinary.
+
+## Criterios de aceptación
+
+- A 390 × 844 y 844 × 390, las teclas de Vivo y "Emitir" se ven sin desplazarse.
+- A 320 y 360 px de ancho no hay desborde horizontal.
+- Preparar un gráfico no aumenta `revision`; emitirlo, sí.
+- Un doble toque en "Sumar gol" suma un solo gol.
+- Sin conexión no sale ninguna orden, y al reconectar tampoco se reenvía.
+- Texto de 12 px o más y controles de 44 px o más.
+- Prueba en un teléfono real con OBS y un evento de ensayo antes de usarlo en directo.

@@ -19,4 +19,4 @@
 .obs-audio-settings select { display:block; width:100%; min-height:44px; margin-top:6px; }
 .obs-audio-help p,.obs-audio-settings p,.obs-audio-note { color:#acc0d2; font-size:12px; line-height:1.6; }
 .obs-audio-help .outline { min-height:44px; }
-@media(max-width:760px) { .obs-audio-panel { padding:16px; } .obs-audio-main { grid-template-columns:1fr; gap:12px; } .app-shell[data-mobile-live-screen="output"] .obs-audio-panel { display:none; } }
+@media(max-width:760px) { .obs-audio-panel { padding:16px; } .obs-audio-main { grid-template-columns:1fr; gap:12px; } }

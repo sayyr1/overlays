@@ -14,3 +14,8 @@ test('iniciar no cambia el acumulado y formato es legible', () => {
   const result = startClock({ elapsedSeconds: 53, running: false, startedAt: null }, new Date('2026-01-01T10:00:00Z'));
   assert.equal(result.running, true); assert.equal(result.elapsedSeconds, 53); assert.equal(formatClock(125), '02:05');
 });
+test('iniciar un reloj en marcha no pierde el tiempo transcurrido', () => {
+  const clock = { elapsedSeconds: 0, running: true, startedAt: new Date('2026-01-01T10:00:00Z') };
+  const now = new Date('2026-01-01T10:10:00Z');
+  assert.equal(currentElapsedSeconds(startClock(clock, now), now), 600);
+});

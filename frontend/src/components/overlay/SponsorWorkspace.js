@@ -1,5 +1,4 @@
 import React, { useEffect, useRef, useState } from 'react';
-import './sponsor-workspace.css';
 
 function BrandLogo({ sponsor }) {
   return <div className="brand-avatar">{sponsor.logo?.secureUrl ? <img src={sponsor.logo.secureUrl} alt="" /> : <span>{sponsor.name.slice(0, 2).toUpperCase()}</span>}</div>;
@@ -64,21 +63,21 @@ export function SponsorLibrary({ api, apiBase, onSaved }) {
   };
   const filtered = brands.filter(b => `${b.name} ${b.category || ''}`.toLowerCase().includes(search.toLowerCase()));
   return <section className="brand-workspace">
-    <div className="section-heading"><div><span className="eyebrow">BIBLIOTECA COMPARTIDA</span><h2>Tus marcas, siempre disponibles</h2><p>Crea una vez. Elige en qué eventos participan desde la configuración de cada evento.</p></div>{editor === null && <button onClick={() => { setEditor({}); setError(''); setMessage(''); }}>+ Nuevo auspiciante</button>}</div>
+    <div className="section-heading"><div><h2>Tus marcas, siempre disponibles</h2><p>Crea una vez. Elige en qué eventos participan desde la configuración de cada evento.</p></div>{editor === null && <button onClick={() => { setEditor({}); setError(''); setMessage(''); }}>+ Nuevo auspiciante</button>}</div>
     {error && <p role="alert" className="brand-error">{error}</p>}
     {message && <p role="status" className="brand-feedback">{message}</p>}
     {editor !== null ? <section className="brand-editor">
       <div className="section-heading"><div><h3>{editor._id ? `Editar ${editor.name}` : 'Crear auspiciante'}</h3><p>Logo, anuncio y datos comerciales de la marca. Puedes asignarla a eventos después.</p></div><button type="button" className="outline" disabled={busy} onClick={() => setEditor(null)}>Volver a la biblioteca</button></div>
       <form onSubmit={save} key={editor._id || 'new'}><fieldset disabled={busy}>
         <div className="brand-form-grid">
-          <section><h4>01 · Identidad y piezas</h4><label>Nombre comercial<input name="name" defaultValue={editor.name} maxLength={90} placeholder="Opcional si subes un archivo" /></label><label>Etiqueta comercial<input name="category" defaultValue={editor.category} maxLength={60} placeholder="Ej. Auspiciante oficial" /></label>
+          <section><h4>Identidad y piezas</h4><label>Nombre comercial<input name="name" defaultValue={editor.name} maxLength={90} placeholder="Opcional si subes un archivo" /></label><label>Etiqueta comercial<input name="category" defaultValue={editor.category} maxLength={60} placeholder="Ej. Auspiciante oficial" /></label>
             <label className="brand-upload">Logo<input name="logo" type="file" accept=".png,.jpg,.jpeg,.webp,.svg" /><small>PNG, JPG, WebP o SVG · Hasta 5 MB. Crea el gráfico automáticamente.</small></label>
             {editor.logo?.secureUrl && <BrandLogo sponsor={editor} />}
             <label className="brand-upload">Video publicitario<input name="video" type="file" accept=".mp4,.webm" /><small>MP4 o WebM · Hasta 100 MB{editor.mediaVideo ? ' · Ya tienes un video guardado' : ''}</small></label>
             <label className="brand-check"><input name="videoMuted" type="checkbox" defaultChecked={editor.videoMuted === true} />Silenciar audio del video</label>
             <details><summary>Usar piezas de la biblioteca de archivos</summary>{[['mediaLogo', 'Logo de biblioteca', 'image'], ['mediaMotion', 'Animación WebM', 'motion'], ['mediaVideo', 'Video de biblioteca', 'video']].map(([field, label, kind]) => <label key={field}>{label}<select name={field} defaultValue={editor[field] || ''}><option value="">{field === 'mediaLogo' ? 'Usar el logo subido' : 'Sin pieza asignada'}</option>{editor[field] && !assets.some(a => a._id === editor[field]) && <option value={editor[field]}>Pieza guardada</option>}{assets.filter(a => kind === 'motion' ? a.format === 'webm' : a.kind === kind).map(a => <option key={a._id} value={a._id}>{a.name}</option>)}</select></label>)}</details>
           </section>
-          <section><h4>02 · Mensaje y presentación</h4><label>Titular<input name="headline" defaultValue={editor.headline} maxLength={150} /></label><label>Mensaje comercial<textarea name="description" defaultValue={editor.description} maxLength={260} /></label>
+          <section><h4>Mensaje y presentación</h4><label>Titular<input name="headline" defaultValue={editor.headline} maxLength={150} /></label><label>Mensaje comercial<textarea name="description" defaultValue={editor.description} maxLength={260} /></label>
             <div className="brand-colors">{[['backgroundColor', 'Fondo', '#101720'], ['textColor', 'Texto', '#ffffff'], ['accentColor', 'Acento', '#e0b84d']].map(([key, label, fallback]) => <label key={key}>{label}<input type="color" name={key} defaultValue={editor[key] || fallback} /></label>)}</div>
             <details><summary>Datos de contacto opcionales</summary>{[['location', 'Dirección', 180], ['phone', 'Teléfono', 80], ['url', 'Web o red social', 180]].map(([key, label, max]) => <label key={key}>{label}<input name={key} defaultValue={editor[key]} maxLength={max} /></label>)}</details>
           </section>
@@ -104,7 +103,7 @@ export function EventSponsors({ tournament, sponsors, api, onSaved, onOpenLibrar
   const run = async task => { setBusy(true); setError(''); try { await task(); await onSaved(); } catch (e) { setError(e.message); } finally { setBusy(false); } };
   const available = library.filter(b => !sponsors.some(s => s._id === b._id) && b.name.toLowerCase().includes(search.toLowerCase()));
   return <section className="event-sponsors resource" data-mobile-view={view}>
-    <div className="section-heading"><div><span className="eyebrow">PAUTA DE ESTE EVENTO</span><h2>Auspiciantes de {tournament.name}</h2><p>Elige marcas de tu biblioteca. La confirmación, duración y orden pertenecen a este evento.</p></div><button className="outline" onClick={onOpenLibrary}>Administrar biblioteca</button></div>
+    <div className="section-heading"><div><h2>Auspiciantes de {tournament.name}</h2><p>Elige marcas de tu biblioteca. La confirmación, duración y orden pertenecen a este evento.</p></div><button className="outline" onClick={onOpenLibrary}>Administrar biblioteca</button></div>
     {error && <p role="alert" className="brand-error">{error}</p>}
     <nav className="mobile-assignment-nav" aria-label="Auspiciantes del evento"><button className={view === 'assigned' ? '' : 'outline'} aria-pressed={view === 'assigned'} onClick={() => setView('assigned')}>Asignados ({sponsors.length})</button><button className={view === 'choose' ? '' : 'outline'} aria-pressed={view === 'choose'} onClick={() => setView('choose')}>Agregar marcas</button></nav>
     <fieldset disabled={busy}>

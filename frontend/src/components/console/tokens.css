@@ -1,0 +1,19 @@
+/* Shared by the live console, the workspace, the login and the remote control. */
+.console-shell,.ws,.login-screen,.remote-shell,.loading {
+  --c-bg:#0b0d0f;
+  --c-s1:#15181b;
+  --c-s2:#1e2226;
+  --c-s3:#2a2f34;
+  --c-line:#343a40;
+  --c-text:#f1f3f4;
+  --c-muted:#a9b0b7;
+  --c-air:#ff4b45;
+  --c-air-bg:#3a1514;
+  --c-air-text:#ffb3af;
+  --c-preview:#45d08a;
+  --c-preview-bg:#0f2c1f;
+  --c-preview-text:#a5ebc8;
+  --c-warn:#ffc24a;
+  --c-warn-bg:#33270c;
+  color-scheme:dark;
+}

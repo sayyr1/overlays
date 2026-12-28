@@ -12,7 +12,7 @@ test('emite una plantilla sin partido y permite retirarla', () => {
   fireEvent.click(screen.getByRole('button', { name: /Inicio Mi presentación/ }));
   expect(send).toHaveBeenCalledWith('take', { sceneId: 'start' });
   rerender(<BroadcastControls snapshot={{ ...snapshot, graphics: { main: { type: 'broadcast_opening', data: { sceneId: 'start' } } } }} send={send} />);
-  fireEvent.click(screen.getByRole('button', { name: /EN AIRE/ }));
+  fireEvent.click(screen.getByRole('button', { name: /Al aire/ }));
   expect(send).toHaveBeenCalledWith('hide', { layer: 'main' });
 });
 

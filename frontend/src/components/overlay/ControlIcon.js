@@ -13,6 +13,12 @@ const paths = {
   replay: <><path d="M4 9a8 8 0 1 1 0 7M4 3v6h6" /><path d="m11 9 5 3-5 3Z" /></>,
   pause: <path d="M8 5v14m8-14v14" />,
   clear: <path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13" />,
+  events: <><rect x="3" y="5" width="18" height="16" rx="2" /><path d="M3 10h18M8 3v4m8-4v4" /></>,
+  teams: <path d="M12 3 4 6v6c0 5 4 8 8 9 4-1 8-4 8-9V6Z" />,
+  settings: <><path d="M4 7h9m5 0h2M4 17h2m5 0h9" /><circle cx="15.5" cy="7" r="2.5" /><circle cx="8.5" cy="17" r="2.5" /></>,
+  theme: <><circle cx="12" cy="12" r="9" /><path d="M12 3v18M12 8h8M12 13h9M12 18h6" /></>,
+  link: <path d="m10 14 4-4M8 11l-3 3a4 4 0 0 0 5 5l3-3m3-3 3-3a4 4 0 0 0-5-5l-3 3" />,
+  exit: <path d="M10 4H5v16h5m4-4 4-4-4-4m4 4H9" />,
   output: <><rect x="3" y="4" width="18" height="13" rx="2" /><path d="M8 21h8m-4-4v4" /></>,
 };
 export default function ControlIcon({ name }) {

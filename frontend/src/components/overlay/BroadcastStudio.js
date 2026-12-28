@@ -1,5 +1,4 @@
 import React, { useState } from 'react';
-import './studio.css';
 import EventLogoField from './EventLogoField';
 
 const types = { opening: 'Inicio', break: 'Pausa', ending: 'Cierre', countdown: 'Cuenta regresiva', speaker: 'Nombre e invitado', topic: 'Tema', location: 'Ubicación', social: 'Redes y contacto', announcement: 'Aviso' };
@@ -17,7 +16,7 @@ export function BroadcastControls({ snapshot, send, busy = false }) {
         const current = graphics[layer === 'lower' ? 'lowerThird' : layer];
         const active = current?.data?.sceneId === scene.id && (!current?.expiresAt || new Date(current.expiresAt).getTime() > Date.now());
         return <button key={scene.id} disabled={busy || !scene.title?.trim()} className={active ? 'broadcast-on-air' : 'outline'} onClick={() => send(active ? 'hide' : 'take', active ? { layer } : { sceneId: scene.id })}>
-          <small>{active ? 'EN AIRE · RETIRAR' : !scene.title?.trim() ? 'COMPLETAR EN CONFIGURACIÓN' : types[scene.type]}</small>
+          <small>{active ? 'Al aire, toca para retirar' : !scene.title?.trim() ? 'Complétalo en Configuración' : types[scene.type]}</small>
           <strong>{scene.label}</strong><span>{scene.title || 'Falta el texto'}</span>
         </button>;
       })}
@@ -90,9 +89,9 @@ export function BroadcastEditor({ tournament, api, onSaved, onCreated }) {
 export function TransmissionFields() {
   return <>
     <label>Tipo de transmisión<select name="mode" defaultValue="sports"><option value="sports">Deportes</option><option value="presentation">Presentación / entrevista</option><option value="irl">IRL / en exteriores</option><option value="general">General</option></select></label>
-    <input name="name" aria-label="Nombre de la transmisión" placeholder="Nombre de la transmisión" maxLength={120} required />
-    <input name="season" aria-label="Edición o temporada" placeholder="Edición o temporada (opcional)" />
-    <input name="slug" aria-label="Nombre del enlace" placeholder="Nombre del enlace (opcional)" />
+    <label>Nombre de la transmisión<input name="name" maxLength={120} required /></label>
+    <label>Edición o temporada<input name="season" placeholder="Opcional" /></label>
+    <label>Nombre del enlace<input name="slug" placeholder="Opcional" /></label>
     <EventLogoField />
   </>;
 }

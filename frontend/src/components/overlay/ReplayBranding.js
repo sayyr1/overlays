@@ -53,7 +53,7 @@ export default function ReplayBranding({ tournament, api }) {
     setDirty(false); setMessage('Guardado. Se aplicará automáticamente en la próxima repetición.');
   });
   return <section className="replay-branding">
-    <header><span className="eyebrow">IDENTIDAD DE REPETICIONES</span><h2>Tu logo, tu animación</h2><p>Prepara el gráfico una vez. OBS lo mostrará al reproducir una jugada desde la web.</p></header>
+    <header><h2>Tu logo, tu animación</h2><p>Prepara el gráfico una vez. OBS lo mostrará al reproducir una jugada desde la web.</p></header>
     {error && <p role="alert" className="brand-error">{error}</p>}
     {message && <p role="status" className="replay-help">{message}</p>}
     <fieldset disabled={loading || busy}>

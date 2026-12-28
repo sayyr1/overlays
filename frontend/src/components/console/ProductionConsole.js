@@ -10,6 +10,7 @@ import { HoldPad, Monitor, Pad, Sheet } from './ConsoleParts';
 import ConsoleMatch from './ConsoleMatch';
 import ConsoleGraphics from './ConsoleGraphics';
 import ConsoleAds, { isReady } from './ConsoleAds';
+import './tokens.css';
 import './console.css';
 
 const maxPads = 12;

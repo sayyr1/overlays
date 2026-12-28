@@ -16,7 +16,9 @@ import ResponsivePreview from './components/overlay/ResponsivePreview';
 import ProductionConsole from './components/console/ProductionConsole';
 import PlayerSheet from './components/console/PlayerSheet';
 import { BroadcastControls, BroadcastEditor, TransmissionFields } from "./components/overlay/BroadcastStudio";
-import './mobile.css';
+import WorkspaceShell from './components/workspace/WorkspaceShell';
+import './components/console/tokens.css';
+import './components/workspace/workspace.css';
 
 const API = String(
   process.env.REACT_APP_API_URL ||
@@ -209,8 +211,8 @@ function RemoteControl() {
   return (
     <main className="remote-shell">
       <header className="remote-header">
-        <div><span>CONTROL REMOTO SEGURO</span><h1>{snapshot?.tournament?.name || "Cargando"}</h1></div>
-        <b>{busy ? "ENVIANDO" : "● CONECTADO"}</b>
+        <div><span>Control remoto</span><h1>{snapshot?.tournament?.name || "Cargando"}</h1></div>
+        <b>{busy ? "Enviando…" : "Conectado"}</b>
       </header>
       <section className="remote-match-card">
         <span>{match?.clock?.period || "Sin partido activo"}</span>
@@ -225,7 +227,7 @@ function RemoteControl() {
               <span>{team?.shortName || team?.name}</span>
               <b>{score[side] || 0}</b>
               <div><button disabled={busy} onClick={() => changeScore(side, -1)}>−</button><button disabled={busy} onClick={() => changeScore(side, 1)}>+</button></div>
-              <button className={`remote-goal ${pendingGoal === side ? "remote-goal-confirm" : ""}`} disabled={busy} onClick={() => goal(side, team)}>{pendingGoal === side ? "CONFIRMAR GOL" : "GOL"}</button>
+              <button className={`remote-goal ${pendingGoal === side ? "remote-goal-confirm" : ""}`} disabled={busy} onClick={() => goal(side, team)}>{pendingGoal === side ? "Confirmar gol" : "Gol"}</button>
             </article>
           ))}
         </section>
@@ -237,11 +239,11 @@ function RemoteControl() {
         </>}
         {activePanel === "scenes" && <>
         <section className="remote-scenes">
-          <span>ESCENAS</span>
+          <span>Escenas</span>
           {[['juego', 'Juego'], ['descanso', 'Descanso'], ['segundo_tiempo', '2T'], ['final', 'Final']].map(([preset, label]) => <button key={preset} disabled={busy} onClick={() => send('preset', { preset })}>{label}</button>)}
         </section>
         <section className="remote-graphics">
-          <span>GRÁFICOS Y EMERGENCIA</span>
+          <span>Gráficos y emergencia</span>
           <button disabled={busy} onClick={() => send("scoreboard", { visible: !snapshot.graphics?.scoreboardVisible })}>{snapshot.graphics?.scoreboardVisible ? "Ocultar marcador" : "Mostrar marcador"}</button>
           <button disabled={busy} onClick={() => send("clear_graphics")}>Limpiar gráficos</button>
           <button className="remote-danger" disabled={busy} onClick={() => send("hide_all")}>Apagar salida</button>
@@ -249,7 +251,7 @@ function RemoteControl() {
         </>}
         {activePanel === "stats" && <>
         <section className="remote-stats">
-          <span>ESTADÍSTICAS RÁPIDAS</span>
+          <span>Estadísticas rápidas</span>
           {[["corners", "Corner"], ["shots", "Remate"]].map(([field, label]) => <div key={field}><b>{label}</b><button disabled={busy} onClick={() => send("stats", { side: "home", field, delta: 1 })}>+ Local</button><button disabled={busy} onClick={() => send("stats", { side: "away", field, delta: 1 })}>+ Visita</button></div>)}
         </section>
         </>}
@@ -281,13 +283,8 @@ function Login({ setAdmin }) {
   return (
     <main className="login-screen">
       <form className="login-card" onSubmit={submit}>
-        <span className="eyebrow">CODEBRIQ MEDIA</span>
-        <h1>
-          Imbabura
-          <br />
-          <i>en Vivo</i>
-        </h1>
-        <p>Centro de control de gráficos.</p>
+        <h1>Imbabura en Vivo</h1>
+        <p>Control de gráficos y publicidad de CODEBRIQ Media.</p>
         <label>
           Correo
           <input
@@ -306,7 +303,7 @@ function Login({ setAdmin }) {
             onChange={(e) => setPassword(e.target.value)}
           />
         </label>
-        {error && <p className="form-error">{error}</p>}
+        {error && <p className="brand-error" role="alert">{error}</p>}
         <button>Iniciar sesión</button>
       </form>
     </main>
@@ -330,6 +327,7 @@ const deck = [
   ["sponsors", "◇  Rotar auspiciantes", "sponsors"],
   ["aviso", "!  Aviso al aire", "event"],
 ];
+const modeNames = { sports: 'Fútbol', presentation: 'Presentación', irl: 'Exteriores', general: 'General' };
 const playerEventTypes = new Set([
   "gol",
   "yellow_card",
@@ -402,10 +400,12 @@ function Dashboard({ admin, setAdmin }) {
   const [createEventError, setCreateEventError] = useState('');
   const createEventLock = useRef(false);
   const [deleteError, setDeleteError] = useState('');
-  const [menuOpen, setMenuOpen] = useState(false);
   const [broadcastBusy, setBroadcastBusy] = useState(false);
   const [createdLink, setCreatedLink] = useState('');
   const loadSequence = useRef(0);
+  const tabsRef = useRef(null);
+  // On a phone the open tab may be outside the visible strip.
+  useEffect(() => { const strip = tabsRef.current, open = strip?.querySelector('[aria-pressed=true]'); if (open) strip.scrollLeft = open.offsetLeft - strip.offsetLeft - (strip.clientWidth - open.offsetWidth) / 2; }, [tab, setupSection]);
   const [tournaments, setTournaments] = useState([]);
   const [selectedId, setSelectedId] = useState("");
   const [teams, setTeams] = useState([]);
@@ -792,32 +792,23 @@ function Dashboard({ admin, setAdmin }) {
     window.addEventListener("keydown", handler);
     return () => window.removeEventListener("keydown", handler);
   });
-  if (tab === 'teams' || tab === 'sponsors' || tab === 'events' || !selected)
+  const logout = async () => { await api('/auth/logout', { method: 'POST' }); setAdmin(null); };
+  const shell = { admin, notice, online: apiOnline, onNavigate: setTab, onLogout: logout };
+  if (tab === 'teams' || tab === 'sponsors' || tab === 'events' || !selected) {
+    const section = ['teams', 'sponsors'].includes(tab) ? tab : 'events';
     return (
-      <main className="app-shell global-workspace">
-        <aside>
-          <div className="brand">
-            IMBABURA <i>EN VIVO</i>
-          </div>
-          <small>{admin.name}</small>
-          <span className="navigation-label">ORGANIZACIÓN</span>
-          <button data-section="events" aria-current={!['sponsors', 'teams'].includes(tab) ? 'page' : undefined} className={`sidebar-nav ${!['sponsors', 'teams'].includes(tab) ? 'nav-active' : 'outline'}`} onClick={() => setTab('events')}>Eventos</button>
-          <button data-section="sponsors" aria-current={tab === 'sponsors' ? 'page' : undefined} className={`sidebar-nav ${tab === 'sponsors' ? 'nav-active' : 'outline'}`} onClick={() => setTab('sponsors')}>Auspiciantes</button>
-          <button data-section="teams" aria-current={tab === 'teams' ? 'page' : undefined} className={`sidebar-nav ${tab === 'teams' ? 'nav-active' : 'outline'}`} onClick={() => setTab('teams')}>Equipos</button>
-          <button className="outline sidebar-exit" onClick={async () => { await api('/auth/logout', { method: 'POST' }); setAdmin(null); }}>Cerrar sesión</button>
-        </aside>
-        <section className="workspace">
-          {notice && <div className="toast" role="status">{notice}</div>}
-          <header><div><span className="eyebrow">CENTRO DE PRODUCCIÓN</span><h1>{tab === 'teams' ? 'Equipos' : tab === 'sponsors' ? 'Auspiciantes' : 'Eventos y campeonatos'}</h1></div><div className="workspace-tools">{apiOnline === false && <span className="status status-offline" role="status">Sin conexión</span>}<button className="outline mobile-menu-toggle" aria-expanded={menuOpen} aria-controls="global-session-menu" onClick={() => setMenuOpen(!menuOpen)}>Más</button></div></header>
-          {menuOpen && <section id="global-session-menu" className="workspace-menu" aria-label="Cuenta y sesión"><strong>{admin.name}</strong><button className="outline" onClick={async () => { await api('/auth/logout', { method: 'POST' }); setAdmin(null); }}>Cerrar sesión</button></section>}
-          {tab === 'teams' ? <TeamLibrary api={api} apiBase={API} onSaved={load} /> : tab === 'sponsors' ? <SponsorLibrary api={api} apiBase={API} onSaved={load} /> : <>
-            <div className="section-heading"><div><h2>Organiza tu próxima transmisión</h2><p>Configura cada evento, elige sus auspiciantes y abre el control cuando estés listo para emitir.</p></div><span className="brand-count">{tournaments.length} eventos</span></div>
-            {tournaments.length ? <div className="event-card-grid">{tournaments.map(event => <article className="event-card" key={event._id}><span className="eyebrow">{!event.mode || event.mode === 'sports' ? 'CAMPEONATO' : 'EVENTO'}</span><h2>{event.name}</h2><p>{event.season || 'Producción independiente'}</p><div className="event-card-actions"><button onClick={() => { setSelectedId(event._id); setTab('setup'); }}>Configurar evento</button><button className="outline" onClick={() => { setSelectedId(event._id); setTab('live'); }}>Control en vivo</button></div></article>)}</div> : <div className="brand-empty"><h3>Crea tu primer evento</h3><p>Puedes preparar tus marcas en Auspiciantes antes de organizar una transmisión.</p></div>}
-            <details className="event-create" open={!tournaments.length || undefined}><summary>+ Crear evento o campeonato</summary><Config title="Nuevo evento" onSubmit={createTournament} busy={creatingEvent} error={createEventError}><TransmissionFields /><TeamSelection api={api} /></Config></details>
-          </>}
-        </section>
-      </main>
+      <WorkspaceShell {...shell} section={section} title={{ teams: 'Equipos', sponsors: 'Auspiciantes', events: 'Eventos' }[section]}>
+        {section === 'teams' ? <TeamLibrary api={api} apiBase={API} onSaved={load} /> : section === 'sponsors' ? <SponsorLibrary api={api} apiBase={API} onSaved={load} /> : <>
+          <p className="ws-lead">Abre el control para emitir, o configura el evento antes de la transmisión.</p>
+          <details className="event-create" open={!tournaments.length || undefined}><summary>+ Crear evento o campeonato</summary><Config title="Nuevo evento" onSubmit={createTournament} busy={creatingEvent} error={createEventError}><TransmissionFields /><TeamSelection api={api} /></Config></details>
+          {tournaments.length ? <div className="event-card-grid">{tournaments.map(event => <article className="event-card" key={event._id}>
+            <div className="event-card-heading"><span className="brand-avatar">{event.logo?.secureUrl ? <img src={event.logo.secureUrl} alt="" /> : <span>{event.name.slice(0, 2).toUpperCase()}</span>}</span><div><h2>{event.name}</h2><p>{[modeNames[event.mode] || modeNames.sports, event.season].filter(Boolean).join(' · ')}</p></div></div>
+            <div className="event-card-actions"><button onClick={() => { setSelectedId(event._id); setTab('live'); }}>Control en vivo</button><button className="outline" onClick={() => { setSelectedId(event._id); setTab('setup'); }}>Configurar evento</button></div></article>)}</div> : <div className="brand-empty"><h3>Crea tu primer evento</h3><p>Puedes preparar tus marcas en Auspiciantes antes de organizar una transmisión.</p></div>}
+        </>}
+      </WorkspaceShell>
     );
+  }
+  const openTab = tab === 'theme' ? 'theme' : setupSection;
   const applySnapshot = next => setSnapshot(previous => !previous || previous.tournamentId !== next.tournamentId || next.revision >= previous.revision ? next : previous);
   if (tab === 'live')
     return (
@@ -831,127 +822,36 @@ function Dashboard({ admin, setAdmin }) {
           replayPanel={<ReplayPanel tournament={selected} api={api} onConfigure={() => { setSetupSection('replay'); setTab('setup'); }} />}
           audioPanel={<ObsAudioPanel tournament={selected} api={api} />}
           createdLink={createdLink} onReload={load} onConfigure={section => { setSetupSection(section); setTab('setup'); }} onNavigate={setTab} onSelectEvent={setSelectedId}
-          onCopyOutput={copyUrl} onCopyRemote={copyRemoteUrl} onLogout={async () => { await api('/auth/logout', { method: 'POST' }); setAdmin(null); }} />
+          onCopyOutput={copyUrl} onCopyRemote={copyRemoteUrl} onLogout={logout} />
         {picker && <PlayerSheet key={`${picker.type}-${picker.team || ''}`} picker={picker} match={activeMatch} score={snapshot?.match?.score} minute={Math.floor(seconds(snapshot?.match?.clock, Date.now()) / 60)} players={players} error={notice}
           onCancel={() => setPicker(null)}
           onSubmit={async data => { if (picker.queueItem) addToCue(picker.queueItem, data); else if (!await dispatchEvent(data, picker.type)) return; setPicker(null); }} />}
       </main>
     );
+  const tabs = [['sponsors', 'Auspiciantes del evento'], ['teams', 'Equipos del evento'], ['production', general ? 'Gráficos del evento' : 'Partidos y jugadores'], ['media', 'Archivos y capas'], ['replay', 'Repeticiones'], ['output', 'Salida OBS'], ['theme', 'Marca y tema']];
+  const teamOptions = teams.map(team => <option key={team._id} value={team._id}>{team.name}</option>);
   return (
-    <main className="app-shell">
-      <aside>
-        <div className="brand">
-          IMBABURA <i>EN VIVO</i>
-        </div>
-        <small>{admin.name}</small>
-        <span className="navigation-label">ORGANIZACIÓN</span>
-        <button data-section="events" className="sidebar-nav outline" onClick={() => setTab('events')}>Eventos</button>
-        <button data-section="sponsors" className="sidebar-nav outline" onClick={() => setTab('sponsors')}>Auspiciantes</button>
-          <button data-section="teams" aria-current={tab === 'teams' ? 'page' : undefined} className={`sidebar-nav ${tab === 'teams' ? 'nav-active' : 'outline'}`} onClick={() => setTab('teams')}>Equipos</button>
-        <span className="navigation-label">EVENTO SELECCIONADO</span>
-        <button
-          data-section="live"
-          className="sidebar-nav outline"
-          onClick={() => setTab("live")}
-        >
-          ◉ Control en vivo
-        </button>
-        <button
-          data-section="setup"
-          aria-current={['setup', 'theme'].includes(tab) ? 'page' : undefined}
-          className={`sidebar-nav ${['setup', 'theme'].includes(tab) ? "nav-active" : "outline"}`}
-          onClick={() => setTab("setup")}
-        >
-          Configurar evento
-        </button>
-        <button
-          data-section="theme"
-          className={`sidebar-nav ${tab === "theme" ? "nav-active" : "outline"}`}
-          onClick={() => setTab("theme")}
-        >
-          Marca y tema
-        </button>
-        <button className="outline sidebar-action" onClick={copyUrl}>
-          Copiar enlace fijo de OBS
-        </button>
-        <button className="outline sidebar-action" onClick={copyRemoteUrl}>
-          Regenerar enlace remoto
-        </button>
-        <button
-          className="outline sidebar-exit"
-          onClick={async () => {
-            await api("/auth/logout", { method: "POST" });
-            setAdmin(null);
-          }}
-        >
-          Cerrar sesión
-        </button>
-        <div className="tournament-list">
-          {tournaments.map((t) => (
-            <button
-              key={t._id}
-              className={t._id === selected?._id ? "selected" : ""}
-              onClick={() => setSelectedId(t._id)}
-            >
-              {t.name}
-              <small>{t.season}</small>
-            </button>
-          ))}
-        </div>
-      </aside>
-      <section className="workspace">
-        {notice && <div className="toast" role="status">{notice}</div>}
-        <nav className="workspace-breadcrumb" aria-label="Ubicación"><button className="link" onClick={() => setTab('events')}>Eventos</button><span>/</span><span>{selected.name}</span><span>/</span><span>{tab === 'theme' ? 'Marca y tema' : 'Configuración'}</span></nav>
-        {createdLink && <section className="workspace-menu" aria-label="Enlace de la nueva transmisión">
-          <strong>Enlace permanente de OBS · el mismo para todos tus eventos</strong>
+    <>
+      <WorkspaceShell {...shell} section={tab} title={selected.name} detail={general ? 'Preparación de la transmisión' : 'Preparación del partido'} event={selected} tournaments={tournaments} received={Boolean(snapshot)} onSelectEvent={setSelectedId} onCopyOutput={copyUrl} onCopyRemote={copyRemoteUrl}>
+        {createdLink && <section className="ws-menu is-link" aria-label="Enlace de la nueva transmisión">
+          <strong>Enlace permanente de OBS, el mismo para todos tus eventos</strong>
           <input aria-label="Enlace OBS" readOnly value={createdLink} onFocus={event => event.target.select()} />
           <button className="outline" onClick={async () => { try { await navigator.clipboard.writeText(createdLink); say('Enlace copiado.'); } catch { say('Selecciona el enlace y cópialo manualmente.'); } }}>Copiar enlace</button>
           <button className="outline" onClick={() => setCreatedLink('')}>Ya lo guardé</button>
         </section>}
-        <header>
-          <div>
-            <span className="eyebrow">
-              {general ? "PREPARACIÓN DE LA TRANSMISIÓN" : "PREPARACIÓN DEL PARTIDO"}
-            </span>
-            <h1>{selected.name}</h1>
-          </div>
-          <div className="workspace-tools">
-            <span className={`status ${apiOnline === false ? "status-offline" : ""}`} role="status">
-              {apiOnline === false ? "Sin conexión" : snapshot ? "Estado recibido" : "Conectando…"}
-            </span>
-            <button className="outline mobile-menu-toggle" aria-expanded={menuOpen} aria-controls="workspace-menu" onClick={() => setMenuOpen(!menuOpen)}>Más</button>
-          </div>
-        </header>
-        {menuOpen && <section id="workspace-menu" className="workspace-menu" aria-label={general ? "Transmisión y sesión" : "Torneo y sesión"}>
-          <div className="mobile-workspace-links"><button className="outline" onClick={() => { setTab('teams'); setMenuOpen(false); }}>Equipos</button><button className="outline" onClick={() => { setTab('events'); setMenuOpen(false); }}>Eventos</button><button className="outline" onClick={() => { setTab('setup'); setMenuOpen(false); }}>Configurar evento</button><button className="outline" onClick={() => { setTab('sponsors'); setMenuOpen(false); }}>Auspiciantes</button></div><label htmlFor="mobile-tournament">{general ? "Transmisión activa" : "Torneo activo"}</label>
-          <select id="mobile-tournament" value={selected._id} onChange={event => { setSelectedId(event.target.value); setMenuOpen(false); }}>
-            {tournaments.map(t => <option key={t._id} value={t._id}>{t.name} {t.season}</option>)}
-          </select>
-          <p>Copiar el enlace de OBS mantiene la misma dirección. El enlace remoto tiene su propia configuración.</p>
-          <button className="outline" onClick={copyUrl}>Copiar enlace fijo de OBS</button>
-          <button className="outline" onClick={copyRemoteUrl}>Regenerar enlace remoto</button>
-          <button className="outline" onClick={async () => { await api("/auth/logout", { method: "POST" }); setAdmin(null); }}>Cerrar sesión</button>
-        </section>}
+        <nav ref={tabsRef} className="configuration-tabs" aria-label="Configuración del evento">{tabs.map(([key, label]) => <button type="button" key={key} aria-pressed={openTab === key} onClick={() => { if (key === 'theme') return setTab('theme'); setSetupSection(key); setTab('setup'); }}>{label}</button>)}</nav>
         {tab === "theme" ? (
           <ThemeManager key={selected._id} tournament={selected} onSaved={load} say={say} />
         ) : (
           <section className="event-configuration">
-            <nav className="configuration-tabs" aria-label="Configuración del evento"><button aria-pressed={setupSection === 'sponsors'} className={setupSection === 'sponsors' ? '' : 'outline'} onClick={() => setSetupSection('sponsors')}>Auspiciantes del evento</button><button aria-pressed={setupSection === 'teams'} className={setupSection === 'teams' ? '' : 'outline'} onClick={() => setSetupSection('teams')}>Equipos del evento</button><button aria-pressed={setupSection === 'production'} className={setupSection === 'production' ? '' : 'outline'} onClick={() => setSetupSection('production')}>{general ? 'Gráficos del evento' : 'Equipos y partidos'}</button><button aria-pressed={setupSection === 'media'} className={setupSection === 'media' ? '' : 'outline'} onClick={() => setSetupSection('media')}>Archivos y capas</button><button aria-pressed={setupSection === 'replay'} className={setupSection === 'replay' ? '' : 'outline'} onClick={() => setSetupSection('replay')}>Repeticiones</button><button aria-pressed={setupSection === 'output'} className={setupSection === 'output' ? '' : 'outline'} onClick={() => setSetupSection('output')}>Salida OBS</button><button className="outline" onClick={() => setTab('theme')}>Marca y tema</button></nav>
             <section className="setup-grid">
             {setupSection === 'teams' ? <EventTeams key={selected._id} tournament={selected} teams={sponsorEventId === selected._id ? teams : []} api={api} onSaved={load} onOpenLibrary={() => setTab('teams')} /> : setupSection === 'output' ? <OutputSettings api={api} /> : setupSection === 'replay' ? <ReplayBranding key={selected._id} tournament={selected} api={api} /> : setupSection === 'media' ? <MediaStudio initiallyOpen key={selected._id} tournament={selected} snapshot={snapshot} api={api} preview={<ResponsivePreview snapshot={snapshot} className="preview-frame" />} onSnapshot={setSnapshot} /> : setupSection === 'sponsors' ? <EventSponsors key={selected._id} tournament={selected} sponsors={sponsorEventId === selected._id ? sponsors : []} api={api} onSaved={load} onOpenLibrary={() => setTab('sponsors')} /> : general ? <BroadcastEditor key={selected._id} tournament={selected} api={api} onSaved={load} onCreated={result => { setSelectedId(result.tournament._id); setCreatedLink(`${window.location.origin}${result.overlayUrl}`); }} /> : <>
             <Config title="Jugadores" onSubmit={(e) => create(e, "players")}>
-              <select name="team" required>
-                <option value="">Equipo</option>
-                {teams.map((t) => (
-                  <option key={t._id} value={t._id}>
-                    {t.name}
-                  </option>
-                ))}
-              </select>
-              <input name="name" placeholder="Nombre completo" required />
-              <input name="sportsName" placeholder="Nombre deportivo" />
-              <input name="number" type="number" placeholder="Número" />
-              <input name="position" placeholder="Posición" />
+              <label>Equipo<select name="team" required><option value="">Elegir equipo</option>{teamOptions}</select></label>
+              <label>Nombre completo<input name="name" required /></label>
+              <label>Nombre deportivo<input name="sportsName" placeholder="El que aparece en pantalla" /></label>
+              <label>Número<input name="number" type="number" /></label>
+              <label>Posición<input name="position" /></label>
             </Config>
             <Records
               title="Jugadores registrados"
@@ -961,24 +861,10 @@ function Dashboard({ admin, setAdmin }) {
               }
             />
             <Config title="Partido" onSubmit={(e) => create(e, "matches")}>
-              <select name="home" required>
-                <option value="">Local</option>
-                {teams.map((t) => (
-                  <option key={t._id} value={t._id}>
-                    {t.name}
-                  </option>
-                ))}
-              </select>
-              <select name="away" required>
-                <option value="">Visitante</option>
-                {teams.map((t) => (
-                  <option key={t._id} value={t._id}>
-                    {t.name}
-                  </option>
-                ))}
-              </select>
-              <input name="stadium" placeholder="Estadio" />
-              <input name="round" placeholder="Jornada / fase" />
+              <label>Local<select name="home" required><option value="">Elegir equipo</option>{teamOptions}</select></label>
+              <label>Visitante<select name="away" required><option value="">Elegir equipo</option>{teamOptions}</select></label>
+              <label>Estadio<input name="stadium" /></label>
+              <label>Jornada o fase<input name="round" /></label>
             </Config>
             <Records
               title="Agenda"
@@ -999,9 +885,9 @@ function Dashboard({ admin, setAdmin }) {
             <details className="event-danger-zone"><summary>Eliminar este evento</summary><p>Se eliminarán los partidos e historial del evento. Tus equipos, jugadores, auspiciantes y archivos compartidos se conservan en sus bibliotecas.</p><button className="outline danger-link" onClick={() => { setDeleteOpen(true); setDeleteConfirmation(''); setDeleteError(''); }}>Eliminar {selected.name}</button></details>
           </section>
         )}
-      </section>
-      {deleteOpen && <div className="delete-event-backdrop"><section className="delete-event-dialog" role="dialog" aria-modal="true" aria-labelledby="delete-event-title"><h2 id="delete-event-title">Eliminar {selected.name}</h2><p>Esta acción es irreversible. Se eliminaran los partidos e historial del evento. Tus equipos, jugadores, auspiciantes y archivos compartidos se conservan.</p><form onSubmit={event => { event.preventDefault(); deleteTournament(); }}><label>Escribe el nombre del evento para confirmar<input autoFocus value={deleteConfirmation} disabled={deleteBusy} onChange={event => setDeleteConfirmation(event.target.value)} autoComplete="off" /></label><p className="delete-event-name">{selected.name}</p>{deleteError && <p className="brand-error" role="alert">{deleteError}</p>}<div className="delete-event-actions"><button type="button" className="outline" disabled={deleteBusy} onClick={() => setDeleteOpen(false)}>Cancelar</button><button type="submit" className="danger" disabled={deleteBusy || deleteConfirmation.trim() !== selected.name}>{deleteBusy ? 'Eliminando…' : 'Eliminar definitivamente'}</button></div></form></section></div>}
-    </main>
+      </WorkspaceShell>
+      {deleteOpen && <div className="ws delete-event-backdrop"><section className="delete-event-dialog" role="dialog" aria-modal="true" aria-labelledby="delete-event-title"><h2 id="delete-event-title">Eliminar {selected.name}</h2><p>Esta acción es irreversible. Se eliminarán los partidos e historial del evento. Tus equipos, jugadores, auspiciantes y archivos compartidos se conservan.</p><form onSubmit={event => { event.preventDefault(); deleteTournament(); }}><label>Escribe el nombre del evento para confirmar<input autoFocus value={deleteConfirmation} disabled={deleteBusy} onChange={event => setDeleteConfirmation(event.target.value)} autoComplete="off" /></label><p className="delete-event-name">{selected.name}</p>{deleteError && <p className="brand-error" role="alert">{deleteError}</p>}<div className="delete-event-actions"><button type="button" className="outline" disabled={deleteBusy} onClick={() => setDeleteOpen(false)}>Cancelar</button><button type="submit" className="danger" disabled={deleteBusy || deleteConfirmation.trim() !== selected.name}>{deleteBusy ? 'Eliminando…' : 'Eliminar definitivamente'}</button></div></form></section></div>}
+    </>
   );
 }
 
@@ -1071,7 +957,6 @@ function ThemeManager({ tournament, onSaved, say }) {
   return (
     <section className="theme-manager">
       <div className="theme-intro">
-        <span>IDENTIDAD DE TRANSMISIÓN</span>
         <h2>Marca y tema del evento</h2>
         <p>Los colores y el logo se aplican a la fuente de OBS, a las pantallas y a todos los gráficos del torneo seleccionado.</p>
         {(!tournament.mode || tournament.mode === 'sports') && <a className="football-gallery-link" href="/football-preview.html" target="_blank" rel="noreferrer">Ver diseños de fútbol</a>}
@@ -1118,7 +1003,7 @@ function ThemeManager({ tournament, onSaved, say }) {
           <button>Guardar identidad</button>
         </section>
         <section className="theme-preview-card" style={{ "--preview-primary": colors.primary, "--preview-accent": colors.accent, "--preview-text": colors.text, "--preview-background": colors.background }}>
-          <span>ZONA SEGURA · 16:9</span>
+          <span>Zona segura, 16:9</span>
           <div className="theme-preview-scorebug">
             <b>{tournament.name}</b>
             <strong>LOCAL <em>0 - 0</em> VISITA</strong>

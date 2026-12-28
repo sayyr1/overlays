@@ -23,7 +23,7 @@ export default function ConsoleMatch({ snapshot, now, locked, control, setClock,
   const [sheet, setSheet] = useState('');
   const [correcting, setCorrecting] = useState(false);
   const match = snapshot?.match;
-  if (!match) return <p className="c-empty">Activa un partido en «Más → Configurar evento → Equipos y partidos».</p>;
+  if (!match) return <p className="c-empty">Activa un partido en «Más → Configurar evento → Partidos y jugadores».</p>;
   const clock = match.clock || {};
   const scoreboard = Boolean(snapshot.graphics?.scoreboardVisible);
   const stepper = (side, name, label, value, send) => <div className="c-stepper"><span>{label}</span><div>

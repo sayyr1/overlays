@@ -20,7 +20,7 @@ test('library selection and live take send layout to the selected tournament', a
   fireEvent.click(await screen.findByRole('button', { name: /Frame invitado/ }));
   fireEvent.change(screen.getByLabelText('Posición X'), { target: { value: '96' } });
   fireEvent.change(screen.getByLabelText('Duración (0 = manual)'), { target: { value: '10' } });
-  fireEvent.click(screen.getByRole('button', { name: /Mostrar \/ PLAY/ }));
+  fireEvent.click(screen.getByRole('button', { name: /Mostrar en capa/ }));
   await waitFor(() => expect(onSnapshot).toHaveBeenCalledWith({ revision: 2 }));
   const call = api.mock.calls.find(([path]) => path.endsWith('/control'));
   expect(call[0]).toBe('/tournaments/event/media/control');

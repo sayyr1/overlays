@@ -170,6 +170,19 @@ test('media se prepara en configuración y no ocupa el control en vivo', async (
   expect(screen.queryByRole('navigation', { name: 'Consola' })).not.toBeInTheDocument();
 });
 
+test('Marca y tema es una pestaña más y permite volver a las otras', async () => {
+  render(<App />);
+  fireEvent.click(await screen.findByRole('button', { name: 'Configurar evento' }));
+  const tabs = within(screen.getByRole('navigation', { name: 'Configuración del evento' }));
+  fireEvent.click(tabs.getByRole('button', { name: 'Marca y tema' }));
+  expect(screen.getByRole('button', { name: 'Guardar identidad' })).toBeInTheDocument();
+  const again = within(screen.getByRole('navigation', { name: 'Configuración del evento' }));
+  expect(again.getByRole('button', { name: 'Marca y tema' })).toHaveAttribute('aria-pressed', 'true');
+  fireEvent.click(again.getByRole('button', { name: 'Partidos y jugadores' }));
+  expect(screen.getByRole('textbox', { name: 'Nombre completo' })).toBeInTheDocument();
+  expect(screen.queryByRole('button', { name: 'Guardar identidad' })).not.toBeInTheDocument();
+});
+
 test('el evento se elimina con confirmación visible y desaparece del listado', async () => {
   let deleted = false;
   const original = global.fetch;

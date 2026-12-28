@@ -46,7 +46,8 @@ backend/
 frontend/src/
   App.js                  Panel, control remoto y contenedor del overlay
   components/console/     Control en vivo, en computadora y teléfono
-  components/overlay/     Componentes en uso y su CSS
+  components/workspace/   Menú, navegación y estilos de todo lo que no es Control en vivo
+  components/overlay/     Componentes en uso y CSS de la salida
   utils/                  Publicidad, reloj y previa de gráficos
 scripts/                  Build de Vercel y galería de gráficos
 docs/                     Guías y auditoría
@@ -183,7 +184,7 @@ Riesgos conocidos y mejoras pendientes: [auditoría](docs/auditoria.md).
 - Errores esperados: `Object.assign(new Error(mensaje), { status })`.
 - Consultas atómicas de MongoDB y `returnDocument: 'after'` en código nuevo; `new: true` está obsoleto.
 - Componentes de función con hooks. Reciben `api` por props y tienen su test al lado.
-- CSS plano. El prefijo `tv-` es para la salida; `.tv-sports` limita los estilos de fútbol. Tailwind está instalado, pero la aplicación no lo usa.
+- CSS plano. Los colores del panel están en `components/console/tokens.css`. `App.css` mezcla estilos de la salida con reglas antiguas del panel: no la edites para cambiar el panel. El prefijo `tv-` es para la salida; `.tv-sports` limita los estilos de fútbol. Tailwind está instalado, pero la aplicación no lo usa.
 - Comentarios breves, solo para explicar el porqué.
 
 ## Documentación

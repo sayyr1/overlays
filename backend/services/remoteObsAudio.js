@@ -7,6 +7,7 @@ export const bridgeFresh = (bridge, now = Date.now()) => Boolean(bridge?.heartbe
 export function remoteAudioView(bridge, now = Date.now()) {
   const fresh = bridgeFresh(bridge, now);
   const report = bridge.status || {};
+  const active = (bridge.commands || []).filter(command => new Date(command.expiresAt).getTime() > now);
   const sameSource = bridge.inputName === report.inputName;
   return {
     mode: 'bridge', paired: Boolean(bridge.tokenHash), bridgeOnline: fresh,
@@ -19,8 +20,9 @@ export function remoteAudioView(bridge, now = Date.now()) {
     outputPercent: fresh && sameSource ? report.outputPercent : undefined,
     ducking: fresh && sameSource && report.ducking === true,
     inputs: fresh ? report.inputs || [] : [],
-    pending: (bridge.commands || []).some(command => command.kind !== 'replay' && new Date(command.expiresAt).getTime() > now),
-    replay: { ...(fresh ? report.replay || {} : {}), pending: (bridge.commands || []).some(command => command.kind === 'replay' && new Date(command.expiresAt).getTime() > now) },
+    pending: active.some(command => !['replay', 'scene'].includes(command.kind)),
+    replay: { ...(fresh ? report.replay || {} : {}), pending: active.some(command => command.kind === 'replay') },
+    ...(fresh && report.connected && report.scenes ? { scenes: { ...report.scenes, pending: active.find(command => command.kind === 'scene')?.sceneName || '' } } : {}),
     message: !fresh ? bridge.tokenHash ? 'El puente de casa está desconectado. Inícialo en la computadora donde está OBS.' : 'Vincula la computadora de casa para controlar OBS desde Internet.' : !sameSource ? 'Aplicando la fuente seleccionada en OBS…' : report.message || '',
   };
 }

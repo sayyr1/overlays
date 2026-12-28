@@ -30,7 +30,7 @@ export function Monitor({ kind, label, snapshot, live, empty, onOpen }) {
 }
 
 export function Segments({ label, options, value, onChange, disabled }) {
-  return <div className="c-segments" role="group" aria-label={label}>{options.map(([key, text]) => <button type="button" key={key} disabled={disabled} aria-pressed={value === key} onClick={() => onChange(key)}>{text}</button>)}</div>;
+  return <div className="c-segments" role="group" aria-label={label}>{options.map(([key, text, live]) => <button type="button" key={key} disabled={disabled} aria-pressed={value === key} onClick={() => onChange(key)}>{text}{live && <i role="img" aria-label=", al aire" />}</button>)}</div>;
 }
 
 export function Sheet({ title, subtitle, onClose, children, color }) {

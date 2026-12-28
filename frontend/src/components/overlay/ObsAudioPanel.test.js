@@ -43,3 +43,21 @@ test('the remote panel reports pending commands without claiming they reached OB
   expect(screen.getByRole('button', { name: 'Silenciar campo' })).toBeDisabled();
   expect(screen.queryByText('Campo silenciado manualmente')).toBeNull();
 });
+
+test('replacing the pairing is tucked away and needs confirmation', async () => {
+  const confirm = jest.spyOn(window, 'confirm').mockReturnValue(false);
+  const api = jest.fn(async () => ({ ...state, mode: 'bridge', paired: true }));
+  render(<ObsAudioPanel tournament={{ _id: 'event' }} api={api} />);
+  const button = await screen.findByText('Reemplazar vinculación');
+  expect(button.closest('details')).not.toHaveAttribute('open');
+  fireEvent.click(button);
+  expect(confirm).toHaveBeenCalled();
+  expect(api.mock.calls.some(call => call[1]?.method === 'POST')).toBe(false);
+  confirm.mockRestore();
+});
+
+test('the first pairing stays visible and does not ask', async () => {
+  render(<ObsAudioPanel tournament={{ _id: 'event' }} api={async () => ({ connected: false, mode: 'bridge', paired: false })} />);
+  expect(await screen.findByRole('button', { name: 'Descargar vinculación' })).toBeEnabled();
+  expect(screen.queryByText('Avanzado')).toBeNull();
+});

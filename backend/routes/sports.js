@@ -18,6 +18,7 @@ import mediaRouter from './media.js';
 import obsAudioRouter from './obsAudio.js';
 import obsBridgeRouter from './obsBridge.js';
 import obsReplayRouter from './obsReplay.js';
+import obsSceneRouter from './obsScene.js';
 import obsOutputRouter from './obsOutput.js';
 import { getOutput } from '../services/obsOutput.js';
 import { requireSportsAdmin, createSportsSession, sportsCookieOptions } from '../middleware/sportsAuth.js';
@@ -234,6 +235,7 @@ router.post('/overlay/auth', asyncRoute(async (req, res) => { const slug = req.b
 router.use(obsOutputRouter);
 router.use(obsBridgeRouter);
 router.use(obsReplayRouter);
+router.use(obsSceneRouter);
 router.use(obsAudioRouter);
 router.use(mediaRouter);
 router.use((req, res) => res.status(404).json({ message: `Ruta no disponible: ${req.method} ${req.path}. Comprueba la versión del backend.` }));

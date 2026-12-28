@@ -57,6 +57,9 @@ export function cueWarning(cue, { adActive } = {}) {
   if (!cue) return '';
   const screen = cue.preset ? presetScreens[cue.preset] : cue.scene ? sceneLayer(cue.scene.type) === 'main' && 'scene' : cue.layer === 'main';
   if (adActive && !screen && !cue.media && !cue.preset && cue.type !== 'scoreboard') return 'La publicidad lo tapa';
+  // What else changes in the match, said next to the button that commits it.
+  if (cue.preset === 'final') return 'Quita el marcador y detiene el reloj';
+  if (cue.preset === 'segundo_tiempo') return 'Cambia el período a segundo tiempo';
   if (fullscreenTypes.includes(cue.type) || presetScreens[cue.preset]) return 'Quita el marcador';
   return '';
 }

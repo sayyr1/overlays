@@ -45,11 +45,13 @@ Recomiendo A porque es la única que mantiene la previa a la vista junto a las t
 ```text
 Vivo         Monitores, marcador, teclas y Emitir
 Partido      Reloj, períodos, goles, tarjetas, estadísticas
-Gráficos     Eventos y rótulos, Pantallas, Escenas, Media, cola
+Gráficos     Jugadas y rótulos, Pantallas, Archivos, cola
 Publicidad   Pieza al aire, marcas, rotación, tanda
-Repetición   Guardar, clips, captura, audio del campo
+OBS          Escenas, guardar jugada, clips, captura, audio del campo
 ···  (Más)   Evento en OBS, enlaces, bibliotecas, configuración, salir
 ```
+
+En Gráficos, Pantallas ordena los momentos del partido de Inicio a Final. La pestaña elegida se conserva al cambiar de tarea, un punto rojo indica cuál tiene algo al aire, y lo que cambia en el partido (período o reloj) se avisa junto a Emitir.
 
 En eventos generales no hay "Partido": sus gráficos guardados están en Vivo y en Gráficos. En horizontal, la barra inferior se convierte en un riel a la izquierda. En la computadora, los monitores, las teclas y "Emitir" quedan fijos y las demás pantallas se abren en un panel a la derecha.
 
@@ -102,7 +104,7 @@ La computadora usa la misma consola desde 1000 × 501 px:
 
 - Conserva los atajos: Espacio, H, V, M, T, Z y Esc. No actúan con una ventana abierta. Solo existen en fútbol.
 - "Acciones recientes" y la lista de atajos están en Partido.
-- **Fases del partido** se llama ahora Escenas, dentro de Gráficos. Antes salía al aire con un clic; ahora se prepara y se emite.
+- **Fases del partido** se llama ahora Momento del partido, en Gráficos, Pantallas. Al principio era una pestaña aparte, Escenas, que se confundía con Pantallas. Antes salía al aire con un clic; ahora se prepara y se emite.
 - **Limpiar** y **Ocultar todo** se mantienen pulsados con el ratón.
 
 Diferencias con el diseño:

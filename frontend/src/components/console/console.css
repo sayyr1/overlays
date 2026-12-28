@@ -93,6 +93,14 @@
 .c-card .c-segments { background:var(--c-bg); }
 .console .c-segments button,.c-sheet .c-segments button { flex:1 1 auto; min-width:44px; padding:0 4px; background:transparent; color:var(--c-muted); font-size:14px; }
 .console .c-segments button[aria-pressed=true],.c-sheet .c-segments button[aria-pressed=true] { background:var(--c-s3); color:var(--c-text); }
+.c-segments button > i { display:inline-block; width:8px; height:8px; margin-left:6px; border-radius:50%; background:var(--c-air); vertical-align:1px; }
+/* The categories stay in reach while their keys scroll underneath. */
+.c-tabs { position:sticky; top:-2px; z-index:2; margin:0 -4px; padding:2px 4px 6px; background:var(--c-bg); }
+.is-wide .c-tabs { top:-12px; margin-top:-12px; padding-top:12px; }
+.c-moments { display:grid; grid-template-columns:repeat(5,minmax(0,1fr)); gap:4px; }
+.console .c-moments .c-pad { min-height:76px; padding:8px 2px 4px; }
+.c-moments .c-pad strong { font-size:13px; overflow-wrap:normal; }
+.c-moments .c-pad::before { width:28px; margin-left:-14px; }
 .c-row { display:flex; gap:8px; }
 .c-row > * { flex:1; min-width:0; }
 .c-row.is-tabs > button { flex:none; }
@@ -326,3 +334,7 @@
   .console .c-commit:hover:not(:disabled),.c-sheet .c-commit:hover:not(:disabled) { filter:brightness(.9); }
 }
 @media (prefers-reduced-motion:reduce) { .c-hold.is-holding::after { transition-duration:.01s; } }
+
+/* The scene on air and the one being changed cannot be pressed, but must stay readable. */
+.console .c-scenes .c-pad:is(.is-air,.is-warn):disabled { opacity:1; }
+.c-scenes .c-pad strong { -webkit-line-clamp:4; hyphens:auto; }

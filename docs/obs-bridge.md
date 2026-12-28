@@ -8,7 +8,7 @@ Celular → app en Vercel → órdenes guardadas en MongoDB
                   puente en la PC de casa → OBS local
 ```
 
-El puente consulta las órdenes por HTTPS cada 1,5 segundos, además del tiempo de respuesta. No necesita abrir puertos del router. La contraseña del WebSocket de OBS se lee localmente en Windows y no se envía a Vercel. El archivo de vinculación contiene una clave que permite consultar órdenes de audio y repeticiones y reportar su estado, sin acceso de administrador.
+El puente consulta las órdenes por HTTPS cada 1,5 segundos, además del tiempo de respuesta. No necesita abrir puertos del router. La contraseña del WebSocket de OBS se lee localmente en Windows y no se envía a Vercel. El archivo de vinculación contiene una clave que permite consultar órdenes de audio, escenas y repeticiones y reportar su estado, sin acceso de administrador.
 
 ## Preparar una vez
 
@@ -47,6 +47,18 @@ Solo debe ejecutarse una instancia del puente. Una vinculación nueva invalida e
 
 En otras plataformas, o si OBS usa una configuración portable, define `OBS_WEBSOCKET_URL` y `OBS_WEBSOCKET_PASSWORD` **en la computadora del puente**, no en el frontend.
 
+**Reemplazar vinculación** está en **OBS → Audio del campo → Avanzado** y pide confirmación: deja sin conexión al puente hasta instalar el archivo nuevo.
+
+## Escenas
+
+En **Control en vivo → OBS**, toca una escena para ponerla al aire con la transición configurada en OBS. El puente informa la lista y cuál está en programa; la web la marca en rojo solo cuando OBS lo confirma, normalmente en pocos segundos.
+
+- Una orden vence a los 8 segundos y no se admite otra mientras está pendiente: un cambio tardío se vería en el aire.
+- La escena interna de repeticiones no aparece. Cambiar de escena durante una repetición la termina y respeta la escena elegida.
+- Los gráficos solo se ven en las escenas de OBS que incluyen la fuente del overlay.
+- La tecla **Escenas de OBS** se puede agregar en **⋯ → Editar teclas**.
+- Requiere actualizar y reiniciar el puente. No está disponible en el control remoto con enlace ni con un backend local sin puente.
+
 ## Repeticiones
 
 En cada jugada, el menú **⋯** permite **Renombrar** (hasta 80 caracteres) o **Eliminar** con confirmación. Los nombres se conservan en el estado local del puente y se sincronizan con la web. Eliminar retira la entrada de la biblioteca del evento y conserva el archivo original de OBS. No se puede eliminar la jugada que esté en aire. Estas órdenes necesitan el puente conectado y vencen a los 20 segundos, igual que los controles de reproducción.
@@ -69,6 +81,6 @@ En **Control en vivo**, el estado superior indica el evento asignado a esa salid
 
 La fuente de navegador informa qué evento y revisión recibió. **Overlay confirmado** aparece solo con una señal reciente que reconoce la versión vigente. Un cambio aún no reconocido se muestra como **actualizando**. La conexión del puente WebSocket y la señal del overlay se muestran por separado. Un enlace abierto fuera de OBS también puede informar su recepción; el estado no confirma que una transmisión esté iniciada ni que haya espectadores.
 
-En el celular, **⋯ → Editar teclas** permite elegir hasta doce acciones para la pantalla **Vivo**. Se conservan en ese dispositivo para ese evento. **Repetición** incluye también el mute y el volumen del campo; **⋯** contiene la vista de salida, los enlaces y la configuración.
+En el celular, **⋯ → Editar teclas** permite elegir hasta doce acciones para la pantalla **Vivo**. Se conservan en ese dispositivo para ese evento. **OBS** reúne las escenas, las repeticiones, el mute y el volumen del campo; **⋯** contiene la vista de salida, los enlaces y la configuración.
 
 **Reemplazar enlace** está dentro de ajustes avanzados y exige escribir `REEMPLAZAR ENLACE OBS`. Revoca la dirección permanente anterior y requiere volver a pegar la nueva en OBS. No se usa para el cambio habitual de eventos. La clave de visualización se recupera únicamente mediante la sesión de administrador y se excluye de las consultas ordinarias del modelo; las rutas públicas validan su hash y no dan acceso al control.

@@ -28,3 +28,9 @@ test('la miniatura de un video sale de su propia dirección en Cloudinary', () =
   expect(videoStill('https://res.cloudinary.com/x/video/upload/v1/a.mp4')).toBe('https://res.cloudinary.com/x/video/upload/so_1,w_320,h_180,c_fill/v1/a.jpg');
   expect(videoStill('/media/local.mp4')).toBe('');
 });
+
+test('los momentos que cambian el partido lo avisan antes de emitir', () => {
+  expect(cueWarning({ preset: 'final' })).toMatch(/detiene el reloj/);
+  expect(cueWarning({ preset: 'segundo_tiempo' })).toMatch(/período/);
+  expect(cueWarning({ preset: 'juego' })).toBe('');
+});

@@ -41,6 +41,7 @@ export default function ObsAudioPanel({ tournament, api }) {
   const enabledHere = Boolean(status?.duckEnabled && status.tournamentId === tournament._id);
   const downloadPairing = async () => {
     if (busyRef.current) return;
+    if (status?.paired && !window.confirm('La aplicación perderá la conexión con OBS hasta que pongas el archivo nuevo en la computadora de casa y reinicies el puente. ¿Reemplazar la vinculación?')) return;
     busyRef.current = true; setBusy(true); setError('');
     const id = ++operation.current;
     try {
@@ -50,7 +51,7 @@ export default function ObsAudioPanel({ tournament, api }) {
       const url = URL.createObjectURL(file);
       const link = document.createElement('a'); link.href = url; link.download = 'obs-bridge.json';
       document.body.appendChild(link); link.click(); link.remove(); setTimeout(() => URL.revokeObjectURL(url), 1000);
-      if (id === operation.current) { setPairingNote('Archivo descargado. Úsalo para iniciar el puente en la computadora de casa.'); apply(await api('/obs/audio')); }
+      if (id === operation.current) { setPairingNote('Archivo descargado. Ponlo en la computadora de casa y reinicia el puente: hasta entonces OBS seguirá sin conexión.'); apply(await api('/obs/audio')); }
     } catch (e) { if (id === operation.current) setError(e.message); }
     finally { busyRef.current = false; setBusy(false); }
   };
@@ -65,11 +66,13 @@ export default function ObsAudioPanel({ tournament, api }) {
     {status?.duckEnabled && !enabledHere && <p className="obs-audio-note">La reducción automática está asignada a otro evento. Actívala aquí para usarla en este.</p>}
     {ready && <p className={`obs-audio-state ${status.ducking ? 'is-ducking' : ''}`} role="status">{status.muted ? 'Campo silenciado manualmente' : status.ducking ? `Anuncio con audio · ambiente al ${status.outputPercent} %` : `Ambiente al ${status.outputPercent} %`}</p>}
     {status?.pending && <p className="obs-audio-note" role="status">Orden enviada · esperando confirmación de casa…</p>}
-    {status?.mode === 'bridge' && <details className="obs-audio-settings" open={!status.paired}><summary>Conectar computadora de casa</summary><p>Descarga la vinculación e inicia el puente en la computadora donde está OBS. El puente debe permanecer funcionando mientras operas desde fuera.</p><button className="outline" disabled={busy} onClick={downloadPairing}>{status.paired ? 'Reemplazar vinculación' : 'Descargar vinculación'}</button>{status.paired && <p>Un archivo nuevo reemplaza la vinculación anterior.</p>}{pairingNote && <p role="status">{pairingNote}</p>}</details>}
+    {status?.mode === 'bridge' && !status.paired && <section className="obs-audio-settings"><h3>Conectar computadora de casa</h3><p>Descarga la vinculación e inicia el puente en la computadora donde está OBS. El puente debe permanecer funcionando mientras operas desde fuera.</p><button className="outline" disabled={busy} onClick={downloadPairing}>Descargar vinculación</button></section>}
+    {pairingNote && <p className="obs-audio-note" role="status">{pairingNote}</p>}
     <details className="obs-audio-settings"><summary>Ajustes de audio</summary>
       <label htmlFor="ambient-volume">Ambiente durante anuncios <strong>{ambient} %</strong></label><input id="ambient-volume" type="range" min="0" max="100" value={ambient} disabled={!ready || busy} onChange={e => { editing.current = true; setAmbient(Number(e.target.value)); }} onPointerUp={e => send({ ambientPercent: Number(e.target.value) })} onKeyUp={e => { if (['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', 'Home', 'End', 'PageUp', 'PageDown'].includes(e.key)) send({ ambientPercent: Number(e.target.value) }); }} onBlur={e => { if (editing.current) send({ ambientPercent: Number(e.target.value) }); }} />
       <label>Fuente en OBS<select value={status?.inputName || 'BELABOX_SRT'} disabled={!status?.connected || busy} onChange={e => send({ inputName: e.target.value })}>{!status?.inputs?.includes(status?.inputName || 'BELABOX_SRT') && <option value={status?.inputName || 'BELABOX_SRT'}>{status?.inputName || 'BELABOX_SRT'}</option>}{(status?.inputs || []).map(name => <option key={name} value={name}>{name}</option>)}</select></label>
       <p>El mute afecta únicamente al sonido del campo. La imagen SRT y el audio publicitario continúan.</p>
     </details>
+    {status?.mode === 'bridge' && status.paired && <details className="obs-audio-settings"><summary>Avanzado</summary><p>Reemplaza la vinculación solo si cambias de computadora o se filtró el archivo. La actual deja de funcionar al instante.</p><button className="outline" disabled={busy} onClick={downloadPairing}>Reemplazar vinculación</button></details>}
   </section>;
 }

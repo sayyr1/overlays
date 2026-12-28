@@ -8,7 +8,8 @@ import useObsStatus from './useObsStatus';
 import useWideConsole from './useWideConsole';
 import { HoldPad, Monitor, Pad, Sheet } from './ConsoleParts';
 import ConsoleMatch from './ConsoleMatch';
-import ConsoleGraphics from './ConsoleGraphics';
+import ConsoleGraphics, { graphicIcons } from './ConsoleGraphics';
+import ConsoleScenes from './ConsoleScenes';
 import ConsoleAds, { isReady } from './ConsoleAds';
 import './tokens.css';
 import './console.css';
@@ -25,6 +26,7 @@ export default function ProductionConsole({ tournament, tournaments, general, sn
   const [selectedScreen, setScreen] = useState('live');
   // The wide layout always shows the keys, so its side panel opens on the main task instead.
   const screen = wide && selectedScreen === 'live' ? general ? 'graphics' : 'match' : selectedScreen;
+  const [graphicsGroup, setGraphicsGroup] = useState('');
   const [sheet, setSheet] = useState('');
   const [busy, setBusy] = useState('');
   const [error, setError] = useState('');
@@ -113,7 +115,7 @@ export default function ProductionConsole({ tournament, tournaments, general, sn
   const goal = side => actions.pick({ type: 'gol', label: 'Gol', team: teamOf(match, side)?.id || teamOf(match, side)?._id });
   const prepareCard = (type, side) => actions.pick({ type, label: labels[type], team: teamOf(match, side)?.id || teamOf(match, side)?._id, queueItem: deck.find(item => item[0] === type) });
 
-  const deckPad = type => ({ id: type, label: labels[type], icon: type === 'scoreboard' ? 'output' : 'graphics', state: stateOf(type), detail: { air: 'Al aire', active: 'Activo', preview: 'En previa' }[stateOf(type)] || 'Preparar', press: () => prepare(deck.find(item => item[0] === type)) });
+  const deckPad = type => ({ id: type, label: labels[type], icon: graphicIcons[type] || 'graphics', state: stateOf(type), detail: { air: 'Al aire', active: 'Activo', preview: 'En previa' }[stateOf(type)] || 'Preparar', press: () => prepare(deck.find(item => item[0] === type)) });
   const activeState = on => on ? live ? 'air' : 'active' : '';
   const home = homePending ? 'Esperando a casa…' : null;
   const pads = [
@@ -129,6 +131,7 @@ export default function ProductionConsole({ tournament, tournaments, general, sn
     { id: 'replay_save', label: 'Guardar', name: 'Guardar jugada', icon: 'save', detail: home || (obs?.replay?.bufferActive ? 'Jugada' : 'Captura detenida'), disabled: !assigned || homePending || !obs?.connected || !obs?.replay?.bufferActive || replaying, press: () => run('replay_save', () => post('/obs/replay/control', { action: 'save', tournamentId: tournament._id })) },
     { id: 'replay_stop', label: 'Al directo', name: 'Volver al directo', icon: 'back', detail: home || 'Sale de repetición', disabled: homePending || !obs?.connected || !replaying, press: () => stopReplay() },
     { id: 'mute', label: obs?.muted ? 'Activar' : 'Silenciar', name: 'Silenciar campo', icon: 'audio', state: obs?.muted ? 'warn' : '', detail: home || (obs?.muted ? 'Campo silenciado' : obs?.outputPercent !== undefined ? `Campo ${obs.outputPercent} %` : 'Audio del campo'), disabled: homePending || !obs?.connected || obs?.sourceAvailable === false, press: () => run('mute', () => post('/obs/audio', { muted: !obs.muted }, 'PATCH')) },
+    { id: 'obs_scenes', label: 'Escenas', name: 'Escenas de OBS', icon: 'capture', detail: home || obs?.scenes?.current || 'Abrir', always: true, press: () => setScreen('replay') },
     { id: 'clear', label: 'Limpiar', name: 'Limpiar gráficos', icon: 'clear', hold: clear, question: general ? '¿Limpiar toda la salida?' : '¿Limpiar los gráficos?' },
     { id: 'graphics', label: 'Gráficos', icon: 'graphics', detail: 'Abrir', always: true, press: () => setScreen('graphics') },
     { id: 'output', label: 'Salida', name: 'Ver salida', icon: 'output', detail: 'Ampliar', always: true, press: () => setSheet('zoom') },
@@ -144,7 +147,7 @@ export default function ProductionConsole({ tournament, tournaments, general, sn
   const warning = cueWarning(selectedCue, { adActive: playback.active });
   const status = offline ? ['warn', 'Reconectando'] : online === null ? ['idle', 'Conectando'] : obs?.connected ? ['ready', 'OBS en línea'] : ['warn', 'OBS sin conexión'];
   const signal = offline ? '' : !output ? '' : assigned ? output.connected ? confirmed ? 'Overlay confirmado' : 'Overlay actualizando' : 'Enlace fijo sin señal' : live ? 'Enlace propio activo' : 'No asignado a OBS';
-  const nav = [['live', 'Vivo', 'output'], ...(general ? [] : [['match', 'Partido', 'match']]), ['graphics', 'Gráficos', 'graphics'], ['ads', 'Publicidad', 'ads'], ['replay', 'Repetición', 'replay']].filter(([key]) => !wide || key !== 'live');
+  const nav = [['live', 'Vivo', 'output'], ...(general ? [] : [['match', 'Partido', 'match']]), ['graphics', 'Gráficos', 'graphics'], ['ads', 'Publicidad', 'ads'], ['replay', 'OBS', 'capture']].filter(([key]) => !wide || key !== 'live');
   const assign = () => run('assign', async () => { await post('/obs/output/event', { tournamentId: tournament._id, expectedRevision: output.revision }, 'PUT'); setSheet(''); return true; });
   const go = next => { setScreen(next); setError(''); };
   const adsLength = adVideos.map(brand => assets.find(item => item._id === brand.mediaVideo)?.duration);
@@ -175,12 +178,12 @@ export default function ProductionConsole({ tournament, tournaments, general, sn
   const history = <section aria-label="Acciones recientes"><h2 className="c-title">Acciones recientes <button type="button" disabled={locked || !undoable} onClick={() => run('undo', actions.undo)}>Deshacer</button></h2>
     {events.length ? <ul className="c-history">{events.slice(0, 7).map(event => <li key={event._id}><span>{event.type?.replace(/_/g, ' ')}{event.undoneAt ? ' (deshecho)' : ''}</span><b>{event.minute ?? 0}′</b></li>)}</ul> : <p className="c-hint">Aún no hay acciones en este partido.</p>}
     <p className="c-keys" aria-label="Atajos de teclado">{shortcuts.map(([key, label]) => <span key={key}><kbd>{key}</kbd> {label}</span>)}</p></section>;
-  const body = <main className="c-body">
+  const body = <main className="c-body" key={screen}>
     {screen === 'live' && keys}
     {screen === 'match' && <><ConsoleMatch snapshot={snapshot} now={now} locked={locked} control={control} setClock={setClock} onGoal={goal} onCard={prepareCard} stats={stats} />{wide && match && history}</>}
-    {screen === 'graphics' && <ConsoleGraphics general={general} snapshot={snapshot} now={now} locked={locked || (!general && !match)} deck={deck} stateOf={stateOf} prepare={prepare} prepareScene={prepareScene} cues={cues} selectedCue={selectedCue} actions={{ ...actions, control, clear }} airItems={airItems} api={api} onMedia={sendMedia} onConfigure={() => onConfigure('media')} />}
+    {screen === 'graphics' && <ConsoleGraphics general={general} snapshot={snapshot} now={now} locked={locked || (!general && !match)} deck={deck} stateOf={stateOf} prepare={prepare} prepareScene={prepareScene} cues={cues} selectedCue={selectedCue} actions={{ ...actions, control, clear }} airItems={airItems} api={api} onMedia={sendMedia} onConfigure={() => onConfigure('media')} group={graphicsGroup} onGroup={setGraphicsGroup} />}
     {screen === 'ads' && <>{wide && <div className="c-row">{adButtons}</div>}<ConsoleAds tournament={tournament} sponsors={sponsors} loading={sponsorsLoading} playback={playback} obs={obs} live={live} locked={locked} api={api} run={run} onChanged={onReload} sendAd={sendAd} assets={assets} onConfigure={() => onConfigure('sponsors')} /></>}
-    {screen === 'replay' && <div className="c-home">{replayPanel}{audioPanel}</div>}
+    {screen === 'replay' && <><ConsoleScenes obs={obs} busy={busy} locked={locked || homePending} replaying={replaying} onSelect={sceneName => run(`obs:${sceneName}`, () => post('/obs/scene', { sceneName }))} /><div className="c-home">{replayPanel}{audioPanel}</div></>}
   </main>;
   const footer = <footer className="c-foot">
     {showTake && <><div className="c-next"><strong>{selectedCue?.data?.playerName ? `${selectedCue.label}, ${selectedCue.data.playerName}` : selectedCue?.label || 'Nada en previa'}</strong><small className={warning ? 'is-warn' : ''}>{selectedCue ? warning || `En previa, ${selectedCue.duration ? `${selectedCue.duration} segundos` : 'hasta retirarlo'}` : 'Prepara un gráfico para emitirlo'}</small></div><button type="button" className="c-commit c-take" disabled={locked || !selectedCue || (!general && !match)} onClick={() => run('take', actions.takeCue)}>{busy === 'take' ? 'Enviando…' : 'Emitir'}</button></>}

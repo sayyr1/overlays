@@ -58,7 +58,7 @@ test('la computadora muestra monitores, teclas y Emitir a la vez, sin enviar nad
   await openLive();
   expect(await screen.findByRole('button', { name: /^Gol LOC/i })).toBeInTheDocument();
   expect(screen.getByRole('region', { name: 'Reloj del partido' })).toBeInTheDocument();
-  for (const name of ['Gráficos', 'Publicidad', 'Repetición', 'Partido']) {
+  for (const name of ['Gráficos', 'Publicidad', 'OBS', 'Partido']) {
     panel(name);
     expect(screen.getByRole('button', { name: /^Previa/ })).toBeInTheDocument();
     expect(screen.getByRole('button', { name: /^Gol LOC/i })).toBeInTheDocument();
@@ -101,7 +101,7 @@ describe('consola del teléfono', () => {
     await open();
     const nav = within(screen.getByRole('navigation', { name: 'Consola' }));
     expect(nav.getByRole('button', { name: 'Vivo' })).toHaveAttribute('aria-current', 'page');
-    for (const name of ['Partido', 'Gráficos', 'Publicidad', 'Repetición']) {
+    for (const name of ['Partido', 'Gráficos', 'Publicidad', 'OBS']) {
       fireEvent.click(nav.getByRole('button', { name }));
       expect(nav.getByRole('button', { name })).toHaveAttribute('aria-current', 'page');
       expect(screen.getByRole('heading', { name: 'Copa de prueba' })).toBeInTheDocument();

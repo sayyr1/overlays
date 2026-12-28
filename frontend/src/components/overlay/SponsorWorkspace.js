@@ -1,4 +1,5 @@
 import React, { useEffect, useRef, useState } from 'react';
+import { uploadEventLogo } from './EventLogoField';
 
 function BrandLogo({ sponsor }) {
   return <div className="brand-avatar">{sponsor.logo?.secureUrl ? <img src={sponsor.logo.secureUrl} alt="" /> : <span>{sponsor.name.slice(0, 2).toUpperCase()}</span>}</div>;
@@ -45,14 +46,7 @@ export function SponsorLibrary({ api, apiBase, onSaved }) {
       const video = form.get('video');
       const name = String(form.get('name') || '').trim() || file?.name?.replace(/\.[^.]+$/, '') || video?.name?.replace(/\.[^.]+$/, '');
       if (!name) throw new Error('Escribe el nombre o sube un logo o video.');
-      if (file?.size) {
-        if (file.size > 5 * 1024 * 1024) throw new Error('El logo puede pesar hasta 5 MB.');
-        const body = new FormData(); body.append('file', file); body.append('folder', 'auspiciantes');
-        const response = await fetch(`${apiBase}/api/sports/upload`, { method: 'POST', credentials: 'include', body });
-        const data = await response.json();
-        if (!response.ok) throw new Error(data.message || 'No se pudo subir el logo.');
-        logo = data;
-      }
+      if (file?.size) logo = await uploadEventLogo(file, apiBase, 'auspiciantes');
       if (video?.size) mediaVideo = (await uploadVideo(video, name, api))._id;
       const body = { name, logo, mediaVideo, mediaLogo: form.get('mediaLogo') || null, mediaMotion: form.get('mediaMotion') || null, videoMuted: form.get('videoMuted') === 'on' };
       ['category', 'headline', 'description', 'location', 'phone', 'url', 'backgroundColor', 'textColor', 'accentColor'].forEach(key => { body[key] = form.get(key); });
@@ -71,7 +65,7 @@ export function SponsorLibrary({ api, apiBase, onSaved }) {
       <form onSubmit={save} key={editor._id || 'new'}><fieldset disabled={busy}>
         <div className="brand-form-grid">
           <section><h4>Identidad y piezas</h4><label>Nombre comercial<input name="name" defaultValue={editor.name} maxLength={90} placeholder="Opcional si subes un archivo" /></label><label>Etiqueta comercial<input name="category" defaultValue={editor.category} maxLength={60} placeholder="Ej. Auspiciante oficial" /></label>
-            <label className="brand-upload">Logo<input name="logo" type="file" accept=".png,.jpg,.jpeg,.webp,.svg" /><small>PNG, JPG, WebP o SVG · Hasta 5 MB. Crea el gráfico automáticamente.</small></label>
+            <label className="brand-upload">Logo<input name="logo" type="file" accept=".png,.jpg,.jpeg,.webp,.svg" /><small>PNG, JPG, WebP o SVG · Si pesa mucho, lo reducimos por ti. Crea el gráfico automáticamente.</small></label>
             {editor.logo?.secureUrl && <BrandLogo sponsor={editor} />}
             <label className="brand-upload">Video publicitario<input name="video" type="file" accept=".mp4,.webm" /><small>MP4 o WebM · Hasta 100 MB{editor.mediaVideo ? ' · Ya tienes un video guardado' : ''}</small></label>
             <label className="brand-check"><input name="videoMuted" type="checkbox" defaultChecked={editor.videoMuted === true} />Silenciar audio del video</label>

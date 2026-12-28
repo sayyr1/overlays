@@ -115,3 +115,26 @@ test('en una pantalla ancha las teclas y Emitir siguen visibles al cambiar de pa
   expect(key('Emitir')).toBeInTheDocument();
   expect(key(/^Previa/)).toBeInTheDocument();
 });
+
+test('cambia la escena de OBS y solo marca al aire la que OBS confirma', async () => {
+  const { calls } = setup({}, { obs: { ...obs, scenes: { current: 'Cancha', list: ['Cancha', 'Final'], error: '', pending: '' } } });
+  fireEvent.click(await screen.findByRole('button', { name: 'OBS' }));
+  await waitFor(() => expect(key(/^Final/)).toBeEnabled());
+  expect(key(/^Cancha/)).toHaveAttribute('aria-pressed', 'true');
+  fireEvent.click(key(/^Final/));
+  await waitFor(() => expect(calls).toEqual([['/obs/scene', 'POST', { sceneName: 'Final' }]]));
+  expect(key(/^Final/)).toHaveAttribute('aria-pressed', 'false');
+});
+
+test('mientras un cambio de escena espera confirmación no admite otro', async () => {
+  setup({}, { obs: { ...obs, scenes: { current: 'Cancha', list: ['Cancha', 'Final', 'Pausa'], error: '', pending: 'Final' } } });
+  fireEvent.click(await screen.findByRole('button', { name: 'OBS' }));
+  expect(await screen.findByRole('button', { name: /^Final.*Cambiando/ })).toBeDisabled();
+  expect(key(/^Pausa/)).toBeDisabled();
+});
+
+test('un puente anterior explica por qué no hay escenas', async () => {
+  setup();
+  fireEvent.click(await screen.findByRole('button', { name: 'OBS' }));
+  expect(await screen.findByText(/necesita actualizarse/)).toBeInTheDocument();
+});

@@ -6,6 +6,7 @@ import { fileURLToPath } from 'node:url';
 import { OBSWebSocket, EventSubscription } from 'obs-websocket-js';
 import { ObsBridgeRuntime } from '../services/obsBridgeRuntime.js';
 import { ReplayControl } from '../services/obsReplay.js';
+import { sceneReport } from '../services/obsScenes.js';
 import { cacheReplayAsset } from '../services/replayAssets.js';
 
 const backend = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
@@ -85,10 +86,11 @@ async function main() {
     try {
       await connect();
       const { inputs } = await deadline(obs.call('GetInputList'));
+      const scenes = await sceneReport((name, args) => deadline(obs.call(name, args)), runtime.sceneError).catch(() => undefined);
       try {
         const [volume, mute] = await Promise.all([deadline(obs.call('GetInputVolume', { inputName: runtime.state.inputName })), deadline(obs.call('GetInputMute', { inputName: runtime.state.inputName }))]);
-        return { connected: true, sourceAvailable: true, inputName: runtime.state.inputName, inputs: inputs.map(input => input.inputName), muted: mute.inputMuted, volumePercent: Math.round((runtime.state.restoreVolume ?? volume.inputVolumeMul) * 100), outputPercent: Math.round(volume.inputVolumeMul * 100), ducking: runtime.ducking() && runtime.state.restoreVolume != null, message, replay: await replay.report() };
-      } catch { return { connected: true, sourceAvailable: false, inputName: runtime.state.inputName, inputs: inputs.map(input => input.inputName), message: `No se encontró la fuente ${runtime.state.inputName}. Selecciónala desde la app.`, replay: await replay.report() }; }
+        return { connected: true, sourceAvailable: true, inputName: runtime.state.inputName, inputs: inputs.map(input => input.inputName), muted: mute.inputMuted, volumePercent: Math.round((runtime.state.restoreVolume ?? volume.inputVolumeMul) * 100), outputPercent: Math.round(volume.inputVolumeMul * 100), ducking: runtime.ducking() && runtime.state.restoreVolume != null, message, scenes, replay: await replay.report() };
+      } catch { return { connected: true, sourceAvailable: false, inputName: runtime.state.inputName, inputs: inputs.map(input => input.inputName), message: `No se encontró la fuente ${runtime.state.inputName}. Selecciónala desde la app.`, scenes, replay: await replay.report() }; }
     } catch (error) { return { connected: false, inputName: runtime.state.inputName, message: error.message }; }
   };
   const timer = setInterval(() => serial(async () => {

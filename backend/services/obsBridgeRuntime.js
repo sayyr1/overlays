@@ -6,6 +6,7 @@ export class ObsBridgeRuntime {
   constructor(call, save, state = {}, replayCommand) {
     this.call = call; this.save = save;
     this.replayCommand = replayCommand;
+    this.sceneError = '';
     this.state = { inputName: 'BELABOX_SRT', tournamentId: null, duckEnabled: false, ambientPercent: 15, restoreVolume: null, appliedVolume: null, deck: {}, clockOffset: 0, completed: [], ...state };
     this.control = new AmbientControl(call, async changes => {
       const next = { ...this.state, ...changes };
@@ -30,6 +31,8 @@ export class ObsBridgeRuntime {
         if (command.kind === 'replay') {
           if (!this.replayCommand) throw new Error('Actualiza el puente de casa para habilitar repeticiones.');
           await this.replayCommand(command);
+        } else if (command.kind === 'scene') {
+          await this.changeScene(command.sceneName);
         } else {
         // Commands are bound to the source selected when the operator sent them.
         if (command.muted !== undefined) await this.call('SetInputMute', { inputName: command.inputName, inputMuted: command.muted });
@@ -42,6 +45,11 @@ export class ObsBridgeRuntime {
       await this.persist({ completed: [...this.state.completed, command.id].slice(-100) });
     }
     await this.reconcile();
+  }
+  // A failed change is reported, never retried: it could land later on air.
+  async changeScene(sceneName) {
+    try { await this.call('SetCurrentProgramScene', { sceneName }); this.sceneError = ''; }
+    catch { this.sceneError = `OBS no confirmó el cambio a «${sceneName}». Comprueba la escena en OBS.`; }
   }
   async restore() { await this.persist({ deck: {}, duckEnabled: false }); await this.control.reconcile(false); }
 }

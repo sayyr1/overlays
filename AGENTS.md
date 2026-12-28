@@ -30,7 +30,7 @@ Panel / control remoto ──HTTP──> API Express (Vercel) ──> MongoDB (f
 
 - Una sola SPA. `App.js` elige la vista por URL, sin router: `/overlay/programa` y `/overlay/torneo/:slug` (overlay), `/control-remoto/:slug` (teléfono) y el resto (panel).
 - `api/index.mjs` reexporta `backend/server.js`. En Vercel solo `/api/*` llega al backend.
-- **Audio y repeticiones** pasan por el puente en Vercel o con `OBS_CONTROL_MODE=bridge`. Un backend local sin esa variable controla el audio de OBS directamente, pero las repeticiones siempre requieren el puente.
+- **Audio, escenas y repeticiones** pasan por el puente en Vercel o con `OBS_CONTROL_MODE=bridge`. Un backend local sin esa variable controla el audio de OBS directamente, pero las escenas y las repeticiones siempre requieren el puente.
 
 ## Estructura
 
@@ -63,7 +63,7 @@ docs/                     Guías y auditoría
 - **Bibliotecas:** equipos, auspiciantes, media y presets, compartidos entre eventos.
 - **Media:** 16 capas de imagen o video por evento.
 - **Publicidad:** rotación de logos, tanda de videos y emisión manual.
-- **OBS:** enlace permanente, audio de la fuente BELABOX, reducción de ambiente en anuncios y repeticiones.
+- **OBS:** enlace permanente, audio de la fuente BELABOX, reducción de ambiente en anuncios, cambio de escenas y repeticiones.
 - **Control en vivo:** `ProductionConsole` muestra previa y salida, teclas configurables y un panel por tarea. `useWideConsole` elige la distribución: todo a la vez en computadora o una tarea por pantalla en el teléfono.
 - **Control remoto:** enlace con token, limitado a `remoteActions` en fútbol y a los gráficos guardados en eventos generales.
 
@@ -112,7 +112,7 @@ docs/                     Guías y auditoría
 | Puente | 1,5 s más la respuesta |
 
 - **Salida permanente:** `ObsOutput` indica qué evento está en aire. Abrir otro evento en el panel no la cambia. "Overlay confirmado" exige que OBS reconozca la revisión vigente.
-- **Puente:** las órdenes caducan a los 20 s y se confirman por `id`. Solo hay un puente activo. Guarda su estado en disco y restaura el volumen sin conexión.
+- **Puente:** las órdenes caducan a los 20 s (8 s las de escena) y se confirman por `id`. Solo hay un puente activo. Guarda su estado en disco y restaura el volumen sin conexión.
 
 ## Comandos
 
@@ -146,7 +146,7 @@ Un fallo aquí afecta la transmisión. Lee sus tests antes de cambiarlos y ejec�
 | `backend/services/overlayStateService.js` | Estado, revisiones y tokens |
 | `backend/services/matchControlService.js`, `matchMutation.js`, `sportsClock.js` | Marcador, reloj y deshacer |
 | `backend/services/sponsorDeck.js`, `frontend/src/utils/sponsorPlayback.js` | Publicidad |
-| `backend/services/obsAmbient.js`, `obsBridgeRuntime.js`, `obsReplay.js`, `scripts/obsBridge.js` | Audio y repeticiones |
+| `backend/services/obsAmbient.js`, `obsBridgeRuntime.js`, `obsReplay.js`, `obsScenes.js`, `scripts/obsBridge.js` | Audio, escenas y repeticiones |
 | `backend/middleware/sportsAuth.js`, `services/originPolicy.js` | Sesión y orígenes |
 | `frontend/src/components/console/`, `frontend/src/utils/previewSnapshot.js` | Control en vivo. La previa imita en el cliente a `matchControlService.js` y `broadcastConfig.js`: cámbialos juntos |
 | `frontend/src/components/overlay/OverlayComposition.js`, `MediaComposition.js` | Lo que ve la audiencia |
@@ -168,7 +168,7 @@ Un fallo aquí afecta la transmisión. Lee sus tests antes de cambiarlos y ejec�
 - Vercel no conserva memoria ni disco entre invocaciones: sin estado en el proceso ni tareas en segundo plano.
 - La API en Vercel no alcanza OBS; solo el puente llega.
 - Lienzo fijo de 1920 × 1080 y fondo transparente. La transparencia en video requiere WebM con canal alfa.
-- Límites: imagen 5 MB por `/upload` y 10 MB en la biblioteca; video 100 MB.
+- Límites: Vercel rechaza peticiones de unos 4,4 MB o más, antes del límite de 5 MB de `/upload`; por eso `prepareLogo` reduce los logos en el navegador. Biblioteca: imagen 10 MB y video 100 MB, directo a Cloudinary.
 - `multer-storage-cloudinary` obliga a instalar con `--legacy-peer-deps`.
 - Las dependencias del backend se declaran en la raíz (Vercel) y en `backend/`. Cambia ambas.
 - Solo las variables `REACT_APP_*` llegan al navegador. Nunca pongas secretos en ellas.

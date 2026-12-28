@@ -42,7 +42,7 @@ const sortModules = items =>
   );
 
 const LEGACY_STORE_NAMES = new Set([
-  'tu tienda',
+  'Overlays',
   'tu negocio'
 ]);
 
@@ -61,7 +61,7 @@ const resolveStoreName = (settings, branding) =>
     branding?.navbarName,
     settings?.tradeName,
     settings?.businessName
-  ) || 'Tu tienda';
+  ) || 'Overlays';
 
 const applyBrandingToDocument = branding => {
   if (typeof document === 'undefined' || !branding) return;
@@ -79,7 +79,7 @@ const applyBrandingToDocument = branding => {
 
 const applyStoreNameToDocument = storeName => {
   if (typeof document === 'undefined') return;
-  const normalized = storeName?.trim() || 'Tu tienda';
+  const normalized = storeName?.trim() || 'Overlays';
   document.title = normalized;
 };
 

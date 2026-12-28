@@ -7,7 +7,7 @@ const systemSettingsSchema = new mongoose.Schema({
     default: 'default'
   },
   businessName: { type: String, trim: true, default: 'Tu negocio' },
-  tradeName: { type: String, trim: true, default: 'Tu tienda' },
+  tradeName: { type: String, trim: true, default: 'Overlays' },
   country: { type: String, trim: true, default: 'Ecuador' },
   currency: { type: String, trim: true, default: 'USD' },
   timezone: { type: String, trim: true, default: 'America/Guayaquil' },

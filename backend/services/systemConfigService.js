@@ -13,7 +13,7 @@ let defaultsPresencePromise = null;
 
 const DEFAULT_SYSTEM_SETTINGS = {
   businessName: 'Tu negocio',
-  tradeName: 'Tu tienda',
+  tradeName: 'Overlays',
   country: 'Ecuador',
   currency: 'USD',
   timezone: 'America/Guayaquil',
@@ -33,7 +33,7 @@ const DEFAULT_BRANDING_SETTINGS = {
   logoPublicId: '',
   faviconUrl: '',
   faviconPublicId: '',
-  navbarName: 'Tu tienda',
+  navbarName: 'Overlays',
   primaryColor: '#0f766e',
   secondaryColor: '#111827',
   backgroundColor: '#0b1220',

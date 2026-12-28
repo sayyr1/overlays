@@ -10,7 +10,7 @@ const brandingSettingsSchema = new mongoose.Schema({
   logoPublicId: { type: String, trim: true, default: '' },
   faviconUrl: { type: String, trim: true, default: '' },
   faviconPublicId: { type: String, trim: true, default: '' },
-  navbarName: { type: String, trim: true, default: 'Tu tienda' },
+  navbarName: { type: String, trim: true, default: 'Overlays' },
   primaryColor: { type: String, trim: true, default: '#0f766e' },
   secondaryColor: { type: String, trim: true, default: '#111827' },
   backgroundColor: { type: String, trim: true, default: '#0b1220' },

@@ -18,6 +18,7 @@ import OverlayComposition from "./components/overlay/OverlayComposition";
 import ResponsivePreview from './components/overlay/ResponsivePreview';
 import ProductionConsole from './components/console/ProductionConsole';
 import PlayerSheet from './components/console/PlayerSheet';
+import { matchName } from './components/console/MatchPicker';
 import { BroadcastControls, BroadcastEditor } from "./components/overlay/BroadcastStudio";
 import WorkspaceShell from './components/workspace/WorkspaceShell';
 import './components/console/tokens.css';
@@ -428,6 +429,8 @@ function Dashboard({ admin, setAdmin }) {
   const general = selected?.mode && selected.mode !== 'sports';
   const activeMatch = matches.find((m) => m._id === selected?.activeMatch?._id);
   const activeMatchId = selected?.activeMatch?._id;
+  // Another device can change the match: until this panel reloads, nothing is sent to the previous one.
+  const matchMoved = Boolean(activeMatchId && snapshot?.match?.id && snapshot.tournamentId === selected._id && snapshot.match.id !== activeMatchId);
   const graphics = useMemo(() => snapshot?.graphics || {}, [snapshot]);
   const overlaySeenAt = snapshot?.overlayLastSeenAt
     ? new Date(snapshot.overlayLastSeenAt).getTime()
@@ -484,7 +487,8 @@ function Dashboard({ admin, setAdmin }) {
         const next = await api(`/tournaments/${id}/overlay-state`);
         if (!mounted) return;
         setSnapshot(previous => !previous || previous.tournamentId !== next.tournamentId || next.revision >= previous.revision ? next : previous);
-        if (activeMatchId && seen !== null && seen !== next.revision) {
+        if ((next.match?.id || null) !== (activeMatchId || null)) await load();
+        else if (activeMatchId && seen !== null && seen !== next.revision) {
           const history = await api(`/matches/${activeMatchId}/events`);
           if (mounted) setEvents(history);
         }
@@ -493,7 +497,7 @@ function Dashboard({ admin, setAdmin }) {
     };
     const timer = window.setInterval(refresh, 3000);
     return () => { mounted = false; window.clearInterval(timer); };
-  }, [selected?._id, activeMatchId]);
+  }, [selected?._id, activeMatchId, load]);
   useEffect(() => {
     let mounted = true;
     const checkHealth = async () => {
@@ -520,7 +524,11 @@ function Dashboard({ admin, setAdmin }) {
     }
     const id = selected?.activeMatch?._id;
     if (!id) {
-      say("Selecciona primero el partido activo.");
+      say("Activa primero un partido.");
+      return false;
+    }
+    if (matchMoved) {
+      say("Otro dispositivo cambió el partido. Actualizando…");
       return false;
     }
     try {
@@ -541,8 +549,8 @@ function Dashboard({ admin, setAdmin }) {
     }
     return true;
   };
-  // A prepared graphic belongs to the event it was prepared for.
-  useEffect(() => { setCueList([]); setSelectedCueId(''); setPicker(null); }, [selected?._id]);
+  // A prepared graphic belongs to the event and match it was prepared for.
+  useEffect(() => { setCueList([]); setSelectedCueId(''); setPicker(null); }, [selected?._id, activeMatchId]);
   const addToCue = (item, data, extra = {}) => {
     const [type, label, layer] = item;
     const nextCue = {
@@ -713,7 +721,8 @@ function Dashboard({ admin, setAdmin }) {
       body: JSON.stringify({ matchId: id }),
     });
     await load();
-    say("Partido activo actualizado; OBS mantiene la misma URL.");
+    say(`Ahora controlas ${matchName(matches.find((m) => m._id === id))}.`);
+    return true;
   };
   const copyUrl = async () => {
     try {
@@ -743,7 +752,8 @@ function Dashboard({ admin, setAdmin }) {
   };
   const undoLastAction = async () => {
     const id = selected?.activeMatch?._id;
-    if (!id) return say("Selecciona primero el partido activo.");
+    if (!id) return say("Activa primero un partido.");
+    if (matchMoved) return say("Otro dispositivo cambió el partido. Actualizando…");
     try {
       const data = await api(`/matches/${id}/undo`, { method: "POST" });
       setSnapshot(data.snapshot);
@@ -797,10 +807,10 @@ function Dashboard({ admin, setAdmin }) {
     return (
       <main className="console-shell">
         <ProductionConsole key={selected._id} tournament={selected} tournaments={tournaments} general={Boolean(general)}
-          snapshot={!snapshot?.tournamentId || snapshot.tournamentId === selected._id ? snapshot : null} overlayOnline={overlayOnline} apiOnline={apiOnline} notice={notice}
+          snapshot={!snapshot?.tournamentId || snapshot.tournamentId === selected._id ? snapshot : null} matches={sponsorEventId === selected._id ? matches : null} overlayOnline={overlayOnline} apiOnline={apiOnline} notice={notice}
           sponsors={sponsorEventId === selected._id ? sponsors : []} sponsorsLoading={sponsorEventId !== selected._id} events={events}
           deck={deck.map(([type, label, layer]) => [type, cueLabel(label), layer])} cues={cueList} selectedCue={selectedCue} api={api}
-          actions={{ control, sendBroadcast, applySnapshot, takeCue, undo: undoLastAction, pick: setPicker, addCue: addToCue, removeCue, selectCue: setSelectedCueId, clearCues: () => { setCueList([]); setSelectedCueId(''); } }}
+          actions={{ control, sendBroadcast, applySnapshot, takeCue, undo: undoLastAction, activateMatch: activate, pick: setPicker, addCue: addToCue, removeCue, selectCue: setSelectedCueId, clearCues: () => { setCueList([]); setSelectedCueId(''); } }}
           stats={<StatsControl snapshot={snapshot} control={control} disabled={!activeMatch} />}
           replayPanel={<ReplayPanel tournament={selected} api={api} onConfigure={() => { setSetupSection('replay'); setTab('setup'); }} />}
           audioPanel={<ObsAudioPanel tournament={selected} api={api} />}
@@ -860,7 +870,7 @@ function Dashboard({ admin, setAdmin }) {
                 `${item.homeTeam?.shortName} vs ${item.awayTeam?.shortName}`
               }
               action={(item) => (
-                <button className="link" onClick={() => activate(item._id)}>
+                <button className="link" onClick={() => activate(item._id).catch((e) => say(e.message))}>
                   {selected.activeMatch?._id === item._id
                     ? "Activo"
                     : "Activar"}

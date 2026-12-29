@@ -64,7 +64,7 @@ docs/                     Guías y auditoría
 - **Media:** 16 capas de imagen o video por evento.
 - **Publicidad:** rotación de logos, tanda de videos y emisión manual.
 - **OBS:** enlace permanente, audio de la fuente BELABOX, reducción de ambiente en anuncios, cambio de escenas y repeticiones.
-- **Control en vivo:** `ProductionConsole` muestra previa y salida, teclas configurables y un panel por tarea. `useWideConsole` elige la distribución: todo a la vez en computadora o una tarea por pantalla en el teléfono.
+- **Control en vivo:** `ProductionConsole` muestra previa y salida, teclas configurables agrupadas por zona, el botón para cambiar de partido (`MatchPicker`) y un panel por tarea. `useWideConsole` elige la distribución: todo a la vez en computadora o una tarea por pantalla en el teléfono.
 - **Control remoto:** enlace con token, limitado a `remoteActions` en fútbol y a los gráficos guardados en eventos generales.
 
 ## Motor de overlays
@@ -85,6 +85,8 @@ docs/                     Guías y auditoría
 4. **El tiempo no se transmite.** Reloj, caducidad, videos y publicidad se calculan en el cliente a partir de marcas del servidor, así que recargar OBS recupera el punto correcto.
 
 **Partido:** panel y control remoto usan `runMatchControl()`. Los cambios pasan por `mutateMatch()`, que solo guarda si el dato no cambió entretanto. Cada evento registra `changes`, y deshacer revierte solo eso.
+
+**Partido activo:** los gráficos se dibujan siempre con el partido activo. Cámbialo solo con `activateMatch()`, que antes retira de la salida lo del anterior.
 
 **Orden visual:** los gráficos HTML usan `z-index` 10; la media, el que se configure (20 por defecto); la publicidad, 60.
 
@@ -145,6 +147,7 @@ Un fallo aquí afecta la transmisión. Lee sus tests antes de cambiarlos y ejec�
 |---|---|
 | `backend/services/overlayStateService.js` | Estado, revisiones y tokens |
 | `backend/services/matchControlService.js`, `matchMutation.js`, `sportsClock.js` | Marcador, reloj y deshacer |
+| `backend/services/activeMatch.js` | Cambio de partido sin mezclar datos al aire |
 | `backend/services/sponsorDeck.js`, `frontend/src/utils/sponsorPlayback.js` | Publicidad |
 | `backend/services/obsAmbient.js`, `obsBridgeRuntime.js`, `obsReplay.js`, `obsScenes.js`, `scripts/obsBridge.js` | Audio, escenas y repeticiones |
 | `backend/middleware/sportsAuth.js`, `services/originPolicy.js` | Sesión y orígenes |

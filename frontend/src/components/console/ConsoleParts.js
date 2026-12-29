@@ -5,7 +5,7 @@ import ResponsivePreview from '../overlay/ResponsivePreview';
 export function Pad({ icon, image, label, detail, state = '', className = '', ...props }) {
   return <button type="button" className={`c-pad ${state ? `is-${state}` : ''} ${className}`} {...props}>
     {image ? <img src={image} alt="" /> : <ControlIcon name={icon} />}
-    <strong>{label}</strong>{detail && <small>{detail}</small>}
+    <span className="c-pad-text"><strong>{label}</strong>{detail && <small>{detail}</small>}</span>
   </button>;
 }
 
@@ -41,6 +41,17 @@ export function Sheet({ title, subtitle, onClose, children, color }) {
     const previous = document.activeElement;
     ref.current?.focus();
     return () => previous?.focus?.();
+  }, []);
+  // A focused button that gets disabled drops the focus on the page, where the next key would reach the shortcuts.
+  useEffect(() => {
+    const keep = event => {
+      if (!ref.current || ref.current.contains(event.target)) return;
+      event.stopPropagation();
+      if (event.key === 'Escape') close.current();
+      if (event.key === 'Tab') { event.preventDefault(); ref.current.focus(); }
+    };
+    window.addEventListener('keydown', keep, true);
+    return () => window.removeEventListener('keydown', keep, true);
   }, []);
   // Dashboard shortcuts listen on window: Escape here must not touch the output.
   const onKeyDown = event => {

@@ -69,10 +69,35 @@ Son toques contados sobre las pantallas, no tiempos medidos.
 - **Gráficos:** el primer toque prepara; solo "Emitir" los saca al aire.
 - **Gol:** pide confirmación y muestra el marcador resultante.
 - **Reloj, logos y silenciar:** un toque, porque se revierten con otro.
-- **Tanda y anuncios:** un toque; salen al aire de inmediato y se detienen desde Publicidad.
+- **Tanda y anuncios:** un toque; salen al aire de inmediato. La misma tecla los detiene y devuelve los logos si estaban rotando.
+- **Cambiar partido:** elegir y activar son dos pasos. Antes de activar se dice qué se quita del aire.
 - **Limpiar:** mantener pulsado.
 - **Rojo:** aparece cuando el servidor acepta el cambio, no al tocar. "Overlay confirmado" sigue indicando que OBS lo recibió.
 - **Sin conexión:** teclas bloqueadas, último estado con su antigüedad y ningún reenvío automático.
+
+## Teclas por zona
+
+Las teclas se agrupan con los mismos nombres y orden que la navegación: Partido, Gráficos, Publicidad, OBS y Corregir. Primero se busca la tarea y después la tecla. En el teléfono el nombre va a la izquierda de su fila; en tableta y computadora, encima de su grupo.
+
+- El texto junto al nombre dice qué pasa al tocar: "el gol se confirma", "pasan por Previa", "sale al tocar". Si el grupo está bloqueado, dice por qué.
+- La tecla nombra la acción siguiente ("Pausar reloj", "Detener anuncio"). El texto pequeño queda para estados, cantidades y efectos.
+- Las teclas elegidas en cada dispositivo se conservan; ahora se ordenan por zona, no por el orden en que se marcaron.
+- En la computadora, una acción que ya es tecla no se repite en el panel de la derecha.
+
+| Alternativa descartada | Por qué |
+|---|---|
+| Guion: solo las teclas del momento | Menos teclas, pero cambian de sitio y lo imprevisto cuesta un toque más |
+| Dos bandas: local a la izquierda, visitante a la derecha | Más rápida para goles y tarjetas; aparta publicidad y OBS, que hoy opera la misma persona |
+
+## Cambiar de partido
+
+**Cambiar partido** está junto al marcador, y **Activar partido** si no hay ninguno. Son 3 toques sin salir de Control en vivo; antes eran 5 y dos pantallas de desplazamiento.
+
+- Todos los gráficos se dibujan con el partido activo: "Resultado final" al aire mostraba el partido siguiente 0 - 0. `activateMatch()` retira primero marcador, reloj y gráficos, y luego cambia. No toca publicidad, media ni logo del canal.
+- La primera activación, o volver a activar el mismo partido, no cambia la salida.
+- El reloj del partido anterior sigue en marcha, porque puede haber partidos simultáneos. La hoja ofrece pausarlo.
+- La cola de gráficos se vacía: se preparó para el partido anterior.
+- Otro panel abierto detecta el cambio en su siguiente sondeo, hasta unos 3 s. En ese lapso sigue controlando el partido anterior.
 
 ## Qué es visual y qué requiere desarrollo
 
@@ -98,7 +123,7 @@ Son toques contados sobre las pantallas, no tiempos medidos.
 
 ## Resultado
 
-Las cuatro fases están hechas. No cambiaron la API, el puente, las URL de OBS ni los gráficos `tv-*`.
+Las cuatro fases están hechas. No cambiaron la API, el puente, las URL de OBS ni los gráficos `tv-*`. Las [zonas](#teclas-por-zona) y el [cambio de partido](#cambiar-de-partido) se añadieron el 29 de diciembre de 2026, sin desplegar.
 
 La computadora usa la misma consola desde 1000 × 501 px:
 
@@ -116,7 +141,9 @@ Diferencias con el diseño:
 - **Tipografía** del sistema, sin descargar fuentes.
 - Los avisos aparecen sobre el encabezado y no desplazan las teclas.
 
-Comprobado en Chrome con una API simulada: 390 × 844, 390 × 664, 360 × 640, 320 × 568, 844 × 390, 667 × 331, 820 × 1180, 1000 × 501, 1024 × 768, 1366 × 650, 1366 × 768, 1440 × 850 y 1920 × 950. En pantallas de menos de unos 670 px de alto, la última fila de teclas puede requerir un desplazamiento corto. En la computadora ocurre con ventanas de unos 500 px de alto.
+Comprobado en Chrome con una API simulada: 390 × 844, 390 × 664, 360 × 640, 320 × 568, 844 × 390, 667 × 331, 820 × 1180, 1000 × 501, 1024 × 768, 1366 × 650, 1366 × 768, 1440 × 850 y 1920 × 950. En pantallas de menos de unos 660 px de alto, o con un aviso abierto, la última fila de teclas puede requerir un desplazamiento corto. En la computadora ocurre con ventanas de unos 500 px de alto.
+
+El cambio de partido se comprobó además con el backend real, una base temporal, datos ficticios y un puente simulado, observando la salida durante el cambio y con dos paneles abiertos.
 
 **Pendiente:** teléfono real, OBS, puente, producción y miniaturas de videos reales de Cloudinary.
 
@@ -128,4 +155,5 @@ Comprobado en Chrome con una API simulada: 390 × 844, 390 × 664, 360 × 640, 3
 - Un doble toque en "Sumar gol" suma un solo gol.
 - Sin conexión no sale ninguna orden, y al reconectar tampoco se reenvía.
 - Texto de 12 px o más y controles de 44 px o más.
+- Al cambiar de partido, la salida nunca muestra un gráfico del anterior con los datos del nuevo.
 - Prueba en un teléfono real con OBS y un evento de ensayo antes de usarlo en directo.

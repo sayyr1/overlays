@@ -305,7 +305,7 @@ test('Espacio alterna el reloj también después de pulsar una tecla de la conso
   mockLiveMatch();
   await openLive();
   for (const expected of [['clock_start'], ['clock_start', 'clock_pause'], ['clock_start', 'clock_pause', 'clock_start']]) {
-    const key = await screen.findByRole('button', { name: expected.length % 2 ? /^Iniciar.*en pausa/ : /^Pausar.*en marcha/i });
+    const key = await screen.findByRole('button', { name: expected.length % 2 ? /^Iniciar reloj/ : /^Pausar reloj/ });
     fireEvent.keyDown(key, { key: ' ' });
     await waitFor(() => expect(liveMatch.actions).toEqual(expected));
   }
@@ -360,6 +360,61 @@ test('el panel deportivo recibe los cambios hechos desde otro dispositivo', asyn
   home = 1;
   expect(await screen.findByRole('button', { name: /^Abrir partido. Local 1/ }, { timeout: 4500 })).toBeInTheDocument();
 }, 10000);
+
+// `server` hace de servidor: cambiar `active` equivale a que otro dispositivo cambie el partido.
+const mockTwoMatches = () => {
+  const original = global.fetch;
+  const server = { active: 'm1', listed: null, revision: 1, posts: [] };
+  const names = { m1: ['Otavalo', 'Ibarra'], m2: ['Pimampiro', 'Urcuquí'] };
+  const match = id => ({ status: 'programado', homeTeam: { _id: `${id}-h`, id: `${id}-h`, name: names[id][0] }, awayTeam: { _id: `${id}-a`, id: `${id}-a`, name: names[id][1] }, score: { home: 0, away: 0 }, clock: {} });
+  const state = () => ({ tournamentId: 'cup', revision: server.revision, graphics: {}, match: { ...match(server.active), id: server.active } });
+  const ok = data => ({ ok: true, status: 200, json: async () => data });
+  global.fetch = jest.fn(async (url, options) => {
+    if (options?.method === 'POST') server.posts.push([url.split('/api/sports')[1], JSON.parse(options.body)]);
+    if (url.endsWith('/active-match')) { server.active = JSON.parse(options.body).matchId; server.revision += 1; return ok({}); }
+    if (url.endsWith('/control')) return ok({ snapshot: state() });
+    if (url.endsWith('/tournaments')) return ok([{ _id: 'cup', name: 'Copa de prueba', activeMatch: { _id: server.listed || server.active } }]);
+    if (url.includes('/matches?tournament=')) return ok(['m1', 'm2'].map(id => ({ ...match(id), _id: id })));
+    if (url.endsWith('/overlay-state')) return ok(state());
+    return original(url, options);
+  });
+  return server;
+};
+
+test('activa otro partido sin salir de Control en vivo', async () => {
+  const server = mockTwoMatches();
+  await openLive();
+  await screen.findByRole('button', { name: /^Gol Otavalo/ });
+  fireEvent.click(screen.getByRole('button', { name: 'Cambiar partido' }));
+  fireEvent.click(await screen.findByRole('button', { name: /^Pimampiro vs Urcuquí/ }));
+  const commit = screen.getByRole('button', { name: 'Activar Pimampiro vs Urcuquí' });
+  await waitFor(() => expect(commit).toBeEnabled());
+  expect(server.posts).toEqual([]);
+  fireEvent.click(commit);
+  expect(await screen.findByRole('button', { name: /^Gol Pimampiro/ })).toBeInTheDocument();
+  expect(await screen.findByText('Ahora controlas Pimampiro vs Urcuquí.')).toBeInTheDocument();
+  expect(server.posts).toEqual([['/tournaments/cup/active-match', { matchId: 'm2' }]]);
+});
+
+test('si otro dispositivo cambia el partido, nada va al anterior y la cola se vacía', async () => {
+  const server = mockTwoMatches();
+  await openLive();
+  await screen.findByRole('button', { name: /^Gol Otavalo/ });
+  const prepare = screen.getAllByRole('button', { name: /^Revisión VAR/ })[0];
+  await waitFor(() => expect(prepare).toBeEnabled());
+  fireEvent.click(prepare);
+  expect(screen.getByRole('button', { name: 'Emitir' })).toBeEnabled();
+  // La salida ya es del partido nuevo, pero la lista del panel todavía responde con el anterior.
+  server.listed = 'm1'; server.active = 'm2'; server.revision += 1;
+  await screen.findByRole('button', { name: /^Gol Pimampiro/ }, { timeout: 4500 });
+  fireEvent.keyDown(document.body, { key: ' ' });
+  expect(await screen.findByText('Otro dispositivo cambió el partido. Actualizando…')).toBeInTheDocument();
+  expect(server.posts).toEqual([]);
+  server.listed = null;
+  await waitFor(() => expect(screen.getByRole('button', { name: 'Emitir' })).toBeDisabled(), { timeout: 4500 });
+  fireEvent.keyDown(document.body, { key: ' ' });
+  await waitFor(() => expect(server.posts).toEqual([['/matches/m2/control', { action: 'clock_start' }]]));
+}, 15000);
 
 test('el menú Eventos cierra el formulario de evento nuevo', async () => {
   render(<App />);

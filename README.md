@@ -50,7 +50,7 @@ En MongoDB Atlas crea una base de datos y permite temporalmente la IP de desarro
 1. Inicia sesión con el administrador creado por el script.
 2. Crea un torneo. El primer resultado devuelve una URL de OBS con un token secreto; guárdala de inmediato.
 3. Crea equipos, luego jugadores, y agenda partidos.
-4. Pulsa **Activar** para seleccionar el partido activo. La URL de OBS no cambia.
+4. En **Control en vivo**, pulsa **Activar partido** (o **Cambiar partido**, junto al marcador). También puedes hacerlo con **Activar** en la agenda del evento. La URL de OBS no cambia, y al cambiar se retiran del aire el marcador y los gráficos del partido anterior.
 5. El panel permite controlar marcador, cronómetro, periodo, gráficos temporales e historial. `Z` deshace la última acción reversible.
 6. **Regenerar y copiar URL OBS** invalida el token anterior; actualiza la fuente de OBS con la nueva URL.
 

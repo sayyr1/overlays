@@ -24,6 +24,8 @@ const paths = {
   ads: <><path d="m4 9 13-5v16L4 15Zm13 0h3v6h-3M7 16l2 5" /></>,
   replay: <><path d="M4 9a8 8 0 1 1 0 7M4 3v6h6" /><path d="m11 9 5 3-5 3Z" /></>,
   pause: <path d="M8 5v14m8-14v14" />,
+  stop: <rect x="6" y="6" width="12" height="12" rx="2" />,
+  logos: <><rect x="7" y="6" width="10" height="10" rx="1.5" /><path d="M3 8v6m18-6v6M9 20h.1m2.9 0h.1m2.9 0h.1" /></>,
   clear: <path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13" />,
   events: <><rect x="3" y="5" width="18" height="16" rx="2" /><path d="M3 10h18M8 3v4m8-4v4" /></>,
   teams: <path d="M12 3 4 6v6c0 5 4 8 8 9 4-1 8-4 8-9V6Z" />,

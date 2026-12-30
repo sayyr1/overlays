@@ -1,6 +1,7 @@
 import { TeamLibrary, EventTeams } from './components/overlay/TeamWorkspace';
 import EventCreator from './components/workspace/EventCreator';
 import MatchSheet from './components/workspace/MatchSheet';
+import DeleteMatch from './components/workspace/DeleteMatch';
 import { eventThemes } from './utils/eventThemes';
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import Pusher from "pusher-js";
@@ -437,6 +438,7 @@ function Dashboard({ admin, setAdmin }) {
   const [teams, setTeams] = useState([]);
   const [players, setPlayers] = useState([]);
   const [matches, setMatches] = useState([]);
+  const [deletingMatch, setDeletingMatch] = useState(null);
   const [sponsors, setSponsors] = useState([]);
   const [sponsorEventId, setSponsorEventId] = useState('');
   const [snapshot, setSnapshot] = useState(null);
@@ -892,13 +894,14 @@ function Dashboard({ admin, setAdmin }) {
               text={(item) =>
                 `${item.homeTeam?.shortName} vs ${item.awayTeam?.shortName}`
               }
-              action={(item) => (
+              action={(item) => (<div className="record-actions">
                 <button className="link" onClick={() => activate(item._id).catch((e) => say(e.message))}>
                   {selected.activeMatch?._id === item._id
                     ? "Activo"
                     : "Activar"}
                 </button>
-              )}
+                <button className="link danger-link" aria-label={`Eliminar ${matchName(item)}`} onClick={() => setDeletingMatch(item)}>Eliminar</button>
+              </div>)}
             />
             <MatchSheet key={selected.activeMatch?._id || 'none'} match={matches.find(item => item._id === selected.activeMatch?._id)} players={players} api={api} onSaved={load} say={say} />
             </>}
@@ -907,6 +910,7 @@ function Dashboard({ admin, setAdmin }) {
           </section>
         )}
       </WorkspaceShell>
+      {deletingMatch && <DeleteMatch key={deletingMatch._id} match={deletingMatch} api={api} onClose={() => setDeletingMatch(null)} onDeleted={async () => { setDeletingMatch(null); await load(); say('Partido eliminado.'); }} />}
       {deleteOpen && <div className="ws delete-event-backdrop"><section className="delete-event-dialog" role="dialog" aria-modal="true" aria-labelledby="delete-event-title"><h2 id="delete-event-title">Eliminar {selected.name}</h2><p>Esta acción es irreversible. Se eliminarán los partidos e historial del evento. Tus equipos, jugadores, auspiciantes y archivos compartidos se conservan.</p><form onSubmit={event => { event.preventDefault(); deleteTournament(); }}><label>Escribe el nombre del evento para confirmar<input autoFocus value={deleteConfirmation} disabled={deleteBusy} onChange={event => setDeleteConfirmation(event.target.value)} autoComplete="off" /></label><p className="delete-event-name">{selected.name}</p>{deleteError && <p className="brand-error" role="alert">{deleteError}</p>}<div className="delete-event-actions"><button type="button" className="outline" disabled={deleteBusy} onClick={() => setDeleteOpen(false)}>Cancelar</button><button type="submit" className="danger" disabled={deleteBusy || deleteConfirmation.trim() !== selected.name}>{deleteBusy ? 'Eliminando…' : 'Eliminar definitivamente'}</button></div></form></section></div>}
     </>
   );

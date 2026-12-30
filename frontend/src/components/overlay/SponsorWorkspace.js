@@ -1,5 +1,6 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { uploadEventLogo } from './EventLogoField';
+import DeleteSponsor from '../workspace/DeleteSponsor';
 
 function BrandLogo({ sponsor }) {
   return <div className="brand-avatar">{sponsor.logo?.secureUrl ? <img src={sponsor.logo.secureUrl} alt="" /> : <span>{sponsor.name.slice(0, 2).toUpperCase()}</span>}</div>;
@@ -24,6 +25,7 @@ export function SponsorLibrary({ api, apiBase, onSaved }) {
   const [message, setMessage] = useState('');
   const [search, setSearch] = useState('');
   const [editor, setEditor] = useState(null);
+  const [deleting, setDeleting] = useState(null);
   const [busy, setBusy] = useState(false);
   const [revision, setRevision] = useState(0);
   const [assets, setAssets] = useState([]);
@@ -60,6 +62,7 @@ export function SponsorLibrary({ api, apiBase, onSaved }) {
     <div className="section-heading"><div><h2>Tus marcas, siempre disponibles</h2><p>Crea una vez. Elige en qué eventos participan desde la configuración de cada evento.</p></div>{editor === null && <button onClick={() => { setEditor({}); setError(''); setMessage(''); }}>+ Nuevo auspiciante</button>}</div>
     {error && <p role="alert" className="brand-error">{error}</p>}
     {message && <p role="status" className="brand-feedback">{message}</p>}
+    {deleting && <DeleteSponsor key={deleting._id} sponsor={deleting} api={api} onClose={() => setDeleting(null)} onDeleted={async () => { setBrands(list => list.filter(brand => brand._id !== deleting._id)); setDeleting(null); setMessage(`${deleting.name} se eliminó de tu biblioteca.`); await onSaved?.(); }} />}
     {editor !== null ? <section className="brand-editor">
       <div className="section-heading"><div><h3>{editor._id ? `Editar ${editor.name}` : 'Crear auspiciante'}</h3><p>Logo, anuncio y datos comerciales de la marca. Puedes asignarla a eventos después.</p></div><button type="button" className="outline" disabled={busy} onClick={() => setEditor(null)}>Volver a la biblioteca</button></div>
       <form onSubmit={save} key={editor._id || 'new'}><fieldset disabled={busy}>
@@ -79,7 +82,7 @@ export function SponsorLibrary({ api, apiBase, onSaved }) {
       </fieldset></form>
     </section> : <>
       <div className="brand-toolbar"><label>Buscar auspiciante<input value={search} onChange={e => setSearch(e.target.value)} placeholder="Nombre o etiqueta" /></label><span>{brands.length} marcas en la biblioteca</span></div>
-      {loading ? <p role="status">Cargando biblioteca…</p> : filtered.length ? <div className="brand-card-grid">{filtered.map(brand => <article className="brand-card" key={brand._id}><BrandLogo sponsor={brand} /><h3>{brand.name}</h3><p>{brand.category || 'Marca comercial'}</p><div className="brand-tags"><span>{brand.logo?.secureUrl || brand.mediaLogo ? 'Logo disponible' : 'Sin logo'}</span>{brand.mediaVideo && <span>Video · {brand.videoMuted ? 'sin audio' : 'con audio'}</span>}</div><button className="outline" onClick={() => { setEditor(brand); setError(''); setMessage(''); }}>Editar marca</button></article>)}</div> : <div className="brand-empty"><h3>{search ? 'No encontramos esa marca' : 'Tu biblioteca empieza aquí'}</h3><p>{search ? 'Prueba otro nombre o etiqueta.' : 'Sube un logo o video para crear tu primer auspiciante. No necesitas tener un evento creado.'}</p>{!search && <button onClick={() => setEditor({})}>Crear primer auspiciante</button>}</div>}
+      {loading ? <p role="status">Cargando biblioteca…</p> : filtered.length ? <div className="brand-card-grid">{filtered.map(brand => <article className="brand-card" key={brand._id}><BrandLogo sponsor={brand} /><h3>{brand.name}</h3><p>{brand.category || 'Marca comercial'}</p><div className="brand-tags"><span>{brand.logo?.secureUrl || brand.mediaLogo ? 'Logo disponible' : 'Sin logo'}</span>{brand.mediaVideo && <span>Video · {brand.videoMuted ? 'sin audio' : 'con audio'}</span>}</div><div className="brand-card-actions"><button className="outline" onClick={() => { setEditor(brand); setError(''); setMessage(''); }}>Editar marca</button><button className="link danger-link" aria-label={`Eliminar ${brand.name}`} onClick={() => { setDeleting(brand); setError(''); setMessage(''); }}>Eliminar</button></div></article>)}</div> : <div className="brand-empty"><h3>{search ? 'No encontramos esa marca' : 'Tu biblioteca empieza aquí'}</h3><p>{search ? 'Prueba otro nombre o etiqueta.' : 'Sube un logo o video para crear tu primer auspiciante. No necesitas tener un evento creado.'}</p>{!search && <button onClick={() => setEditor({})}>Crear primer auspiciante</button>}</div>}
     </>}
   </section>;
 }

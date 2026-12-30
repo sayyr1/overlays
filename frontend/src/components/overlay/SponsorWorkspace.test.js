@@ -55,3 +55,27 @@ test('switching between assigned brands and selection preserves checked brands',
   fireEvent.click(screen.getByRole('button', { name: 'Agregar seleccionados (1)' }));
   await waitFor(() => expect(screen.getByRole('button', { name: 'Asignados (1)' })).toHaveAttribute('aria-pressed', 'true'));
 });
+
+const brands = [{ _id: 'a', name: 'Marca A', assignments: [{ tournament: 'one' }, { tournament: 'two' }] }, { _id: 'b', name: 'Marca B' }];
+test('deleting a brand says where it is used, needs confirmation and removes only that one', async () => {
+  const api = jest.fn(async path => path === '/sponsors' ? brands : []), onSaved = jest.fn();
+  render(<SponsorLibrary api={api} apiBase="" onSaved={onSaved} />);
+  fireEvent.click(await screen.findByRole('button', { name: 'Eliminar Marca A' }));
+  expect(screen.getByRole('dialog')).toHaveTextContent('Dejará de aparecer en 2 eventos');
+  expect(api.mock.calls.some(([, options]) => options)).toBe(false);
+  fireEvent.click(screen.getByRole('button', { name: 'Eliminar auspiciante' }));
+  expect(await screen.findByText('Marca A se eliminó de tu biblioteca.')).toBeInTheDocument();
+  expect(api).toHaveBeenCalledWith('/sponsors/a', { method: 'DELETE' });
+  expect(screen.queryByText('Marca A')).not.toBeInTheDocument();
+  expect(screen.getByText('Marca B')).toBeInTheDocument();
+  expect(onSaved).toHaveBeenCalled();
+});
+test('a brand on air stays in the library and the reason is shown', async () => {
+  const api = jest.fn(async (path, options) => { if (options?.method === 'DELETE') throw new Error('Marca A está en la publicidad que se ve en OBS.'); return path === '/sponsors' ? brands : []; });
+  render(<SponsorLibrary api={api} apiBase="" />);
+  fireEvent.click(await screen.findByRole('button', { name: 'Eliminar Marca A' }));
+  fireEvent.click(screen.getByRole('button', { name: 'Eliminar auspiciante' }));
+  expect(await screen.findByRole('alert')).toHaveTextContent('se ve en OBS');
+  fireEvent.click(screen.getByRole('button', { name: 'Cancelar' }));
+  expect(screen.getByText('Marca A')).toBeInTheDocument();
+});

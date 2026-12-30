@@ -6,7 +6,7 @@ const teamSchema = new mongoose.Schema({
   tournaments: [{ type: mongoose.Schema.Types.ObjectId, ref: 'Tournament' }],
   name: { type: String, required: true, trim: true, maxlength: 100 },
   shortName: { type: String, required: true, trim: true, maxlength: 24 },
-  code: { type: String, required: true, uppercase: true, trim: true, minlength: 3, maxlength: 3 },
+  code: { type: String, required: true, uppercase: true, trim: true, minlength: 2, maxlength: 10 },
   crest: mediaSchema, city: { type: String, trim: true, maxlength: 80 }, coach: { type: String, trim: true, maxlength: 100 },
   primaryColor: { type: String, default: '#123B6D' }, secondaryColor: { type: String, default: '#FFFFFF' }, active: { type: Boolean, default: true }
 }, { timestamps: true });

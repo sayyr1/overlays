@@ -94,3 +94,13 @@ test('cards on air count for their team and are recorded; removing one shows not
   assert.equal(store.graphics.at(-1), undefined);
   assert.equal(store.events.at(-1).type, 'correccion_tarjeta');
 });
+test('the screen music is a permanent layer that never touches the match', async t => {
+  const store = setup(t);
+  const writes = [];
+  t.mock.method(OverlayState, 'findOneAndUpdate', async (_, update) => { writes.push(update.$set.screenMusic); return { revision: 1 }; });
+  await store.run('layer', { field: 'screenMusic', visible: true });
+  await store.run('layer', { field: 'screenMusic', visible: false });
+  assert.deepEqual(writes, [true, false]);
+  assert.equal(store.events.length, 0);
+  await assert.rejects(store.run('layer', { field: 'revision', visible: true }), { status: 400 });
+});

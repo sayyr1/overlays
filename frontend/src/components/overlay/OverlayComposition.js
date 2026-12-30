@@ -2,6 +2,7 @@ import { teamCrest } from './TeamBadge';
 import React, { useEffect, useState } from "react";
 import "./broadcast.css";
 import MediaComposition from "./MediaComposition";
+import ScreenMusic from "./ScreenMusic";
 import { sponsorPlayback } from '../../utils/sponsorPlayback';
 import { teamColor, textOn, visibleOn } from '../../utils/teamColor';
 import './sponsor-deck.css';
@@ -74,6 +75,7 @@ export default function OverlayComposition({ snapshot, preview = false }) {
     >
       <MediaComposition layers={snapshot?.mediaLayers} now={now} preview={preview} />
       {adOutput}
+      {!general && !preview && <ScreenMusic graphic={graphics.main} enabled={Boolean(graphics.screenMusic)} paused={advertising.active && advertising.item.kind === 'video'} />}
       {!general && graphics.scoreboardVisible && (
         <div className="tv-scorebug">
           {snapshot.tournament?.logo?.secureUrl && (
@@ -337,12 +339,19 @@ const scoreStages = {
   resultado_final: ['RESULTADO FINAL', 'Final del partido'],
   tabla_vivo: ['RESULTADO EN VIVO', ''],
 };
+// A level match has no winner unless penalties decided it.
+export const winnerOf = match => {
+  const { home = 0, away = 0, penaltiesHome = 0, penaltiesAway = 0 } = match.score || {};
+  const lead = home - away || penaltiesHome - penaltiesAway;
+  return lead > 0 ? 'home' : lead < 0 ? 'away' : undefined;
+};
 function MatchScoreCard({ match, tournament, type }) {
   const [stage, detail] = scoreStages[type];
   const shootout = type === 'descanso' ? null : penalties(match);
   const teamName = (team, fallback) => team?.shortName || team?.name || fallback;
-  const plate = (team, fallback, color) => (
-    <div className="tv-match-showcase-team" style={{ '--team-color': color }}>
+  const winner = type === 'resultado_final' ? winnerOf(match) : undefined;
+  const plate = (team, fallback, color, side) => (
+    <div className="tv-match-showcase-team" data-winner={winner === side || undefined} style={{ '--team-color': color }}>
       <div className="tv-match-showcase-crest">
         {team ? (
           <img src={teamCrest(team)} alt="" />
@@ -363,14 +372,14 @@ function MatchScoreCard({ match, tournament, type }) {
         <strong>{stage}</strong>
       </header>
       <div className="tv-match-showcase-body">
-        {plate(match.homeTeam, 'LOC', homeColor(match))}
+        {plate(match.homeTeam, 'LOC', homeColor(match), 'home')}
         <div className="tv-match-showcase-score">
           <strong>{match.score.home}</strong>
           <div className="tv-match-showcase-divider"><i>-</i></div>
           <strong>{match.score.away}</strong>
           <span>{shootout ? `Penales ${shootout.join('-')}` : detail || match.clock?.period}</span>
         </div>
-        {plate(match.awayTeam, 'VIS', awayColor(match))}
+        {plate(match.awayTeam, 'VIS', awayColor(match), 'away')}
       </div>
       <footer className="tv-match-showcase-footer">
         <span>{match.round || "Partido oficial"}</span>

@@ -27,7 +27,7 @@ const outputChanges = (action, input) => {
   if (action === 'hide_all') return { mainGraphic: null, temporaryGraphic: null, lowerThird: null, scoreboardVisible: false, clockVisible: false, channelBugVisible: false, sponsorBugVisible: false };
   if (action === 'scoreboard') return { scoreboardVisible: Boolean(input.visible) };
   if (action === 'layer') {
-    if (!['clockVisible', 'channelBugVisible', 'sponsorBugVisible'].includes(input.field)) throw controlError('Capa permanente no válida.');
+    if (!['clockVisible', 'channelBugVisible', 'sponsorBugVisible', 'screenMusic'].includes(input.field)) throw controlError('Capa permanente no válida.');
     return { [input.field]: Boolean(input.visible) };
   }
   return null;

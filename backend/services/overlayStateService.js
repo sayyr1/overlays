@@ -63,7 +63,7 @@ export const getOverlaySnapshot = async (tournamentId, { onlyActive = false, sta
     sponsors: sponsors.map(sponsor => ({ id: String(sponsor._id), name: sponsor.name, headline: sponsor.headline, description: sponsor.description, location: sponsor.location, phone: sponsor.phone, url: sponsor.url, category: sponsor.category, backgroundColor: sponsor.backgroundColor, textColor: sponsor.textColor, accentColor: sponsor.accentColor, durationSeconds: sponsor.durationSeconds, logo: sponsor.logo })),
     mediaLayers: state.mediaLayers || {},
     sponsorDeck: state.sponsorDeck || {},
-    graphics: { scoreboardVisible: state.scoreboardVisible, clockVisible: state.clockVisible, channelBugVisible: state.channelBugVisible, sponsorBugVisible: state.sponsorBugVisible, main: activeGraphic(state.mainGraphic), temporary: activeGraphic(state.temporaryGraphic), lowerThird: activeGraphic(state.lowerThird) }
+    graphics: { scoreboardVisible: state.scoreboardVisible, clockVisible: state.clockVisible, channelBugVisible: state.channelBugVisible, sponsorBugVisible: state.sponsorBugVisible, screenMusic: state.screenMusic, main: activeGraphic(state.mainGraphic), temporary: activeGraphic(state.temporaryGraphic), lowerThird: activeGraphic(state.lowerThird) }
   };
 };
 

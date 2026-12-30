@@ -20,7 +20,7 @@ const save = async (req, res) => {
   if (!team) return res.status(404).json({ message: 'Equipo no encontrado.' });
   Object.assign(team, teamIdentity({ ...team.toObject(), ...req.body }));
   for (const key of ['crest', 'city', 'coach', 'primaryColor', 'secondaryColor', 'active']) if (req.body[key] !== undefined) team[key] = req.body[key];
-  if (!/^[A-Z0-9]{3}$/.test(team.code) || ![team.primaryColor, team.secondaryColor].every(color => /^#[a-f\d]{6}$/i.test(color))) return res.status(400).json({ message: 'Usa tres letras o números para la sigla y colores válidos.' });
+  if (!/^[A-Z0-9]{2,10}$/.test(team.code) || ![team.primaryColor, team.secondaryColor].every(color => /^#[a-f\d]{6}$/i.test(color))) return res.status(400).json({ message: 'Usa de 2 a 10 letras o números, sin espacios, para la sigla y colores válidos.' });
   if (team.crest?.secureUrl && !/^https:\/\/res\.cloudinary\.com\//.test(team.crest.secureUrl)) return res.status(400).json({ message: 'Sube el logo desde la biblioteca de equipos.' });
   await team.save();
   for (const event of new Set([team.tournament, ...team.tournaments].filter(Boolean).map(String))) if (await Tournament.exists({ _id: event })) await updateOverlayState(event, {}, req.sportsAdmin._id);
@@ -32,8 +32,14 @@ router.delete('/teams/:id', requireSportsAdmin, route(async (req, res) => {
   if (!id(req.params.id)) return res.status(400).json({ message: 'Equipo no válido.' });
   const team = await SportsTeam.findById(req.params.id);
   if (!team) return res.status(404).json({ message: 'Equipo no encontrado.' });
-  if (team.tournament || team.tournaments.length || await SportsMatch.exists({ $or: [{ homeTeam: team._id }, { awayTeam: team._id }] }) || await SportsPlayer.exists({ team: team._id })) return res.status(409).json({ message: 'Este equipo tiene eventos, jugadores o partidos. Consérvalo en la biblioteca.' });
-  await team.deleteOne(); res.status(204).end();
+  const matches = await SportsMatch.countDocuments({ $or: [{ homeTeam: team._id }, { awayTeam: team._id }] });
+  if (matches) return res.status(409).json({ message: `${team.name} tiene ${matches === 1 ? '1 partido' : `${matches} partidos`}. Elimina antes sus partidos desde la agenda de cada evento.` });
+  // The operator confirms a number: if it changed meanwhile, they must see the new one.
+  const players = await SportsPlayer.countDocuments({ team: team._id });
+  if (players && req.body?.players !== players) return res.status(409).json({ message: `Este equipo tiene ahora ${players === 1 ? '1 jugador' : `${players} jugadores`}. Cierra y vuelve a confirmar.` });
+  await team.deleteOne();
+  await SportsPlayer.deleteMany({ team: team._id });
+  res.status(204).end();
 }));
 router.post('/tournaments/:id/teams', requireSportsAdmin, route(async (req, res) => {
   const ids = req.body?.teamIds;

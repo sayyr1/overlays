@@ -7,8 +7,9 @@ import SportsAdmin from '../models/SportsAdmin.js';
 import SportsMatch from '../models/SportsMatch.js';
 import Tournament from '../models/Tournament.js';
 import OverlayState from '../models/OverlayState.js';
+import SportsEvent from '../models/SportsEvent.js';
 import { obsAudio } from '../services/obsAudioService.js';
-import { activateMatch } from '../services/activeMatch.js';
+import { activateMatch, deleteMatch } from '../services/activeMatch.js';
 
 const cup = 'b'.repeat(24), first = 'a'.repeat(24), second = 'c'.repeat(24), foreign = 'd'.repeat(24);
 
@@ -72,4 +73,54 @@ test('the route needs an administrator, and editing the event cannot change the 
   const changed = await send('/active-match', 'POST', { matchId: second });
   assert.equal(changed.status, 200);
   assert.equal((await changed.json()).activeMatch, second);
+});
+
+const setupDelete = (t, activeMatch, state) => {
+  const store = setup(t, activeMatch);
+  t.mock.method(SportsMatch, 'findById', id => ({ select: () => ({ lean: async () => (id === foreign ? null : { _id: id, tournament: cup }) }) }));
+  t.mock.method(OverlayState, 'findOne', () => ({ lean: async () => state }));
+  t.mock.method(Tournament, 'updateOne', async (filter, update) => { store.writes.push(['match', update.$set.activeMatch, filter.activeMatch]); });
+  t.mock.method(SportsMatch, 'deleteOne', async ({ _id }) => { store.writes.push(['deleted', _id]); });
+  t.mock.method(SportsEvent, 'deleteMany', async ({ match }) => { store.writes.push(['history', match]); });
+  return store;
+};
+const seen = { overlayLastSeenAt: new Date(), scoreboardVisible: true };
+test('deleting another match only removes it and its history', async t => {
+  const store = setupDelete(t, first, seen);
+  await deleteMatch({ matchId: second });
+  assert.deepEqual(store.writes, [['deleted', second], ['history', second]]);
+});
+test('the match being seen in OBS cannot be deleted', async t => {
+  for (const state of [seen, { overlayLastSeenAt: new Date(), mainGraphic: { type: 'descanso' } }]) {
+    const store = setupDelete(t, first, state);
+    await assert.rejects(deleteMatch({ matchId: first }), { status: 409 });
+    assert.deepEqual(store.writes, []);
+    t.mock.restoreAll();
+  }
+});
+test('the active match can be deleted with OBS closed or the output off, after taking it off air', async t => {
+  for (const state of [{ ...seen, overlayLastSeenAt: new Date(0) }, { overlayLastSeenAt: new Date(), scoreboardVisible: false, temporaryGraphic: { expiresAt: new Date(0) } }, null]) {
+    const store = setupDelete(t, first, state);
+    await deleteMatch({ matchId: first });
+    assert.deepEqual(store.writes.map(([kind]) => kind), ['output', 'match', 'output', 'deleted', 'history']);
+    assert.equal(store.writes[0][1].scoreboardVisible, false);
+    assert.deepEqual(store.writes[1], ['match', null, first]);
+    t.mock.restoreAll();
+  }
+});
+test('the delete route needs an administrator and an existing match', async t => {
+  const previous = process.env.JWT_SECRET; process.env.JWT_SECRET = 'delete-match-route-test';
+  t.after(() => { if (previous === undefined) delete process.env.JWT_SECRET; else process.env.JWT_SECRET = previous; });
+  const store = setupDelete(t, first, null);
+  t.mock.method(SportsAdmin, 'findById', async () => ({ active: true }));
+  const app = express(); app.use(express.json()); app.use(router);
+  const server = app.listen(0, '127.0.0.1'); await new Promise(resolve => server.once('listening', resolve));
+  t.after(() => new Promise(resolve => server.close(resolve)));
+  const headers = { Authorization: `Bearer ${jwt.sign({ sub: 'e'.repeat(24) }, process.env.JWT_SECRET)}` };
+  const remove = (id, options = { headers }) => fetch(`http://127.0.0.1:${server.address().port}/matches/${id}`, { method: 'DELETE', ...options });
+  assert.equal((await remove(second, {})).status, 401);
+  assert.equal((await remove('nope')).status, 400);
+  assert.equal((await remove(foreign)).status, 404);
+  assert.deepEqual(store.writes, []);
+  assert.equal((await remove(second)).status, 204);
 });

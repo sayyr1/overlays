@@ -74,6 +74,7 @@ docs/                     Guías y auditoría
 | Campo | Contenido |
 |---|---|
 | `scoreboardVisible`, `clockVisible`, `channelBugVisible`, `sponsorBugVisible` | Capas permanentes |
+| `screenMusic` | Permiso para la música de presentación, medio tiempo y final |
 | `mainGraphic`, `temporaryGraphic`, `lowerThird` | Un gráfico por capa, con `activatedAt` y `expiresAt` |
 | `mediaLayers` | Slots `0` a `15` |
 | `sponsorDeck` | Secuencias de publicidad `logos` y `ads` |
@@ -86,7 +87,7 @@ docs/                     Guías y auditoría
 
 **Partido:** panel y control remoto usan `runMatchControl()`. Los cambios pasan por `mutateMatch()`, que solo guarda si el dato no cambió entretanto. Cada evento registra `changes`, y deshacer revierte solo eso.
 
-**Partido activo:** los gráficos se dibujan siempre con el partido activo. Cámbialo solo con `activateMatch()`, que antes retira de la salida lo del anterior.
+**Partido activo:** los gráficos se dibujan siempre con el partido activo. Cámbialo solo con `activateMatch()`, que antes retira de la salida lo del anterior. `deleteMatch()` borra un partido con su historial y rechaza el que se está viendo en OBS.
 
 **Orden visual:** los gráficos HTML usan `z-index` 10; la media, el que se configure (20 por defecto); la publicidad, 60.
 
@@ -97,6 +98,7 @@ docs/                     Guías y auditoría
 - La secuencia se guarda entera con `startedAt`. `sponsorPlayback()` calcula la pieza actual; no hay temporizador en el servidor.
 - La rotación de logos es continua. Una tanda o pieza manual la pausa y luego se reanuda.
 - Un logo dura de 3 a 120 s; un video, su duración real en Cloudinary. Sin duración válida no se emite.
+- `deleteSponsor()` borra una marca y la quita de las secuencias guardadas; rechaza la que se está viendo en OBS.
 - Durante la publicidad se ocultan los rótulos y avisos; las pantallas completas siguen visibles.
 - Un video con sonido activa la reducción de ambiente mediante `audibleCommercial()`, si está habilitada.
 
@@ -136,6 +138,7 @@ npm --prefix backend test
 npm --prefix frontend test -- --watchAll=false
 npm run build                              # Build de Vercel: reemplaza public/
 node scripts/preview-overlays.cjs          # Regenera docs/overlay-preview.html
+python scripts/generate-music.py           # Regenera la música de las pantallas (numpy y ffmpeg)
 ```
 
 El backend local lee `backend/.env` y React lee `frontend/.env`. Las variables están en [.env.example](.env.example).

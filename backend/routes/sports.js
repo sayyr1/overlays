@@ -14,6 +14,7 @@ import SportsEvent from '../models/SportsEvent.js';
 import OverlayState from '../models/OverlayState.js';
 import Sponsor from '../models/Sponsor.js';
 import { tournamentSponsors } from '../services/sponsorAssignments.js';
+import { deleteSponsor } from '../services/sponsorRemoval.js';
 import mediaRouter from './media.js';
 import obsAudioRouter from './obsAudio.js';
 import obsBridgeRouter from './obsBridge.js';
@@ -25,7 +26,7 @@ import { requireSportsAdmin, createSportsSession, sportsCookieOptions } from '..
 import { authenticateOverlayChannel, invalidateOverlay, overlayChannel } from '../services/sportsRealtime.js';
 import { findTournamentByOverlayToken, findTournamentByRemoteToken, getOverlaySnapshot, hashOverlayToken, issueOverlayToken, recordOverlayHeartbeat, updateOverlayState } from '../services/overlayStateService.js';
 import { runMatchControl, undoLastAction } from '../services/matchControlService.js';
-import { activateMatch } from '../services/activeMatch.js';
+import { activateMatch, deleteMatch } from '../services/activeMatch.js';
 import { broadcastChanges, defaultBroadcastScenes } from '../services/broadcastConfig.js';
 import { databaseDiagnostics } from '../services/database.js';
 
@@ -137,6 +138,7 @@ const saveSponsor = async (req, res) => {
 };
 router.post('/sponsors', requireSportsAdmin, asyncRoute(saveSponsor));
 router.put('/sponsors/:id', requireSportsAdmin, asyncRoute(saveSponsor));
+router.delete('/sponsors/:id', requireSportsAdmin, asyncRoute(async (req, res) => { if (invalidId(res, req.params.id)) return; await deleteSponsor({ sponsorId: req.params.id, actorId: req.sportsAdmin._id }); res.status(204).end(); }));
 // Event participation is managed separately from shared brand data.
 const migrateSponsorAssignments = sponsor => {
  if (sponsor.tournament && !sponsor.assignments.some(a => String(a.tournament) === String(sponsor.tournament))) {
@@ -214,6 +216,7 @@ router.put('/matches/:id', requireSportsAdmin, async (req, res, next) => {
 });
 router.post('/matches', requireSportsAdmin, asyncRoute(async (req, res) => { checkMatchSheet(req.body); if (String(req.body?.homeTeam) === String(req.body?.awayTeam)) return res.status(400).json({ message: 'El equipo local y visitante deben ser diferentes.' }); if (!safeId(req.body?.tournament) || !safeId(req.body?.homeTeam) || !safeId(req.body?.awayTeam) || await SportsTeam.countDocuments({ ...teamFilter(req.body.tournament), _id: { $in: [req.body.homeTeam, req.body.awayTeam] } }) !== 2) return res.status(400).json({ message: 'Asigna ambos equipos al evento antes de crear el partido.' }); const match = await SportsMatch.create(pick(req.body || {}, ['tournament', 'homeTeam', 'awayTeam', 'scheduledAt', 'stadium', 'round', 'status', 'lineups'])); res.status(201).json(match); }));
 router.put('/matches/:id', requireSportsAdmin, asyncRoute(async (req, res) => { if (invalidId(res, req.params.id)) return; checkMatchSheet(req.body); if (req.body?.homeTeam && String(req.body.homeTeam) === String(req.body.awayTeam)) return res.status(400).json({ message: 'El equipo local y visitante deben ser diferentes.' }); const match = await SportsMatch.findByIdAndUpdate(req.params.id, pick(req.body || {}, ['homeTeam', 'awayTeam', 'scheduledAt', 'stadium', 'round', 'status', 'lineups', 'score', 'stats', 'officials', 'broadcastTeam']), { new: true, runValidators: true }); if (!match) return res.status(404).json({ message: 'Partido no encontrado.' }); await updateOverlayState(match.tournament, {}, req.sportsAdmin._id); res.json(match); }));
+router.delete('/matches/:id', requireSportsAdmin, asyncRoute(async (req, res) => { if (invalidId(res, req.params.id)) return; await deleteMatch({ matchId: req.params.id, actorId: req.sportsAdmin._id }); res.status(204).end(); }));
 router.get('/matches/:id/events', requireSportsAdmin, asyncRoute(async (req, res) => { if (invalidId(res, req.params.id)) return; res.json(await SportsEvent.find({ match: req.params.id }).sort({ createdAt: -1 }).populate('team player playerIn playerOut')); }));
 
 router.post('/matches/:id/control', requireSportsAdmin, asyncRoute(async (req, res) => {

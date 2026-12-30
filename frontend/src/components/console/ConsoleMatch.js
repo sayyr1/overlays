@@ -27,6 +27,7 @@ export default function ConsoleMatch({ snapshot, now, locked, control, setClock,
   if (!match) return <div className="c-empty"><p>Activa un partido para usar el marcador, el reloj y los gráficos.</p>{onSwitch && <button type="button" className="c-commit" onClick={onSwitch}>Activar partido</button>}</div>;
   const clock = match.clock || {};
   const scoreboard = Boolean(snapshot.graphics?.scoreboardVisible);
+  const music = Boolean(snapshot.graphics?.screenMusic);
   const clockKey = skip.includes('clock');
   const stepper = (side, name, label, value, send) => <div className="c-stepper"><span>{label}</span><div>
     <button type="button" aria-label={`Restar ${label.toLowerCase()} a ${name}`} disabled={locked || !value} onClick={() => send(-1)}>−</button><b>{value}</b>
@@ -54,6 +55,7 @@ export default function ConsoleMatch({ snapshot, now, locked, control, setClock,
     {correcting && <p className="c-hint">Las correcciones se aplican al instante. Sumar una tarjeta aquí también la muestra al aire.</p>}
     <div className="c-row"><button type="button" aria-pressed={correcting} onClick={() => setCorrecting(!correcting)}>{correcting ? 'Terminar corrección' : 'Corregir datos'}</button><button type="button" onClick={() => setSheet('stats')}>Estadísticas</button></div>
     <button type="button" className={`c-line ${scoreboard ? 'is-air' : ''}`} aria-pressed={scoreboard} disabled={locked} onClick={() => control('scoreboard', { visible: !scoreboard })}><span>Marcador en pantalla</span><b>{scoreboard ? 'Al aire, toca para retirar' : 'Oculto, toca para mostrar'}</b></button>
+    <button type="button" className="c-line" aria-pressed={music} disabled={locked} onClick={() => control('layer', { field: 'screenMusic', visible: !music })}><span>Música en inicio, medio tiempo y final</span><b>{music ? 'Activada, toca para quitar' : 'Apagada, toca para activar'}</b></button>
     {onSwitch && <button type="button" className="c-line" onClick={onSwitch}><span>Cambiar partido</span><b>Elegir otro</b></button>}
     {sheet === 'clock' && <ClockSheet clock={clock} now={now} locked={locked} onClose={() => setSheet('')} onSave={async value => { if (await setClock({ total: value })) setSheet(''); }} onReset={async () => { if (await control('clock_reset')) setSheet(''); }} />}
     {sheet === 'stats' && <Sheet title="Estadísticas" subtitle="Cambian los datos; el gráfico se emite desde Gráficos." onClose={() => setSheet('')}>{stats}</Sheet>}

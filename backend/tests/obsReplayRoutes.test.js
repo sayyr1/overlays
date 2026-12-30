@@ -17,6 +17,7 @@ test('replay commands are authenticated, event-scoped and never accept file path
   const event = '012345678901234567890123';
   const bridge = { heartbeatAt: new Date(), status: { connected: true, replay: { clips: [{ id: 'clip', tournamentId: event }] } }, commands: [] };
   let command;
+  t.mock.method(ObsBridge, 'findOne', () => ({ select: () => ({ lean: async () => bridge }) }));
   t.mock.method(ObsBridge, 'findOneAndUpdate', (filter, update) => {
     if (update.$push) command = update.$push.commands.$each[0];
     return { select: () => ({ lean: async () => bridge }) };

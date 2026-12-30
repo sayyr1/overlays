@@ -20,6 +20,13 @@ export const publishOverlayState = async (state) => {
   }
   return true;
 };
+// Tells the overlay to ask again when the change is not part of a snapshot.
+export const invalidateOverlay = async tournamentId => {
+  const pusher = getClient();
+  if (!pusher || !tournamentId) return false;
+  await pusher.trigger(overlayChannel(tournamentId), 'overlay-invalidated', {});
+  return true;
+};
 export const authenticateOverlayChannel = (socketId, channelName) => {
   const pusher = getClient();
   if (!pusher) throw new Error('Pusher no está configurado');

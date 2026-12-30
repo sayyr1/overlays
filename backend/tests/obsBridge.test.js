@@ -70,6 +70,7 @@ test('remote status never exposes the pairing key and expires the connection hea
 test('remote manual commands require a fresh source and are constrained and expiring', async t => {
   const bridge = { key: 'home', tokenHash: 'hash', inputName: 'BELABOX_SRT', heartbeatAt: new Date(), status: { connected: true, sourceAvailable: true, inputName: 'BELABOX_SRT' }, commands: [] };
   let update;
+  t.mock.method(ObsBridge, 'findOne', () => ({ select: () => ({ lean: async () => bridge }) }));
   t.mock.method(ObsBridge, 'findOneAndUpdate', (filter, changes) => {
     if (changes.$push) update = changes;
     return { select: () => ({ lean: async () => bridge }) };

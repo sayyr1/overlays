@@ -19,13 +19,40 @@ export const findTournamentByRemoteToken = async (slug, token) => {
 };
 
 const serializeTeam = team => team && ({ id: team._id, name: team.name, shortName: team.shortName, code: team.code, crest: team.crest, primaryColor: team.primaryColor, secondaryColor: team.secondaryColor });
-export const getOverlaySnapshot = async tournamentId => {
-  const tournament = await Tournament.findById(tournamentId).populate('activeMatch');
+const loadContent = async tournamentId => {
+  const tournament = await Tournament.findById(tournamentId);
   if (!tournament) return null;
-  const state = await OverlayState.findOneAndUpdate({ tournament: tournament._id }, { $setOnInsert: { tournament: tournament._id } }, { upsert: true, new: true });
   const sponsors = await tournamentSponsors(tournament._id, true);
   let match = null;
   if (tournament.activeMatch) match = await SportsMatch.findById(tournament.activeMatch).populate(['homeTeam', 'awayTeam', 'lineups.home.player', 'lineups.away.player']).lean();
+  return { tournament, sponsors, match };
+};
+// Event, match and sponsors only change together with the revision, which is
+// always read from MongoDB. Losing this memory costs one extra read, never data.
+const contents = new Map();
+const CONTENT_MS = 15000;
+const contentFor = async (tournamentId, revision) => {
+  const key = String(tournamentId), cached = contents.get(key);
+  if (cached && cached.revision === revision && Date.now() - cached.loadedAt < CONTENT_MS) return cached.content;
+  const entry = { revision, loadedAt: Date.now(), content: loadContent(tournamentId) };
+  contents.delete(key); contents.set(key, entry);
+  if (contents.size > 20) contents.delete(contents.keys().next().value);
+  const forget = () => { if (contents.get(key) === entry) contents.delete(key); };
+  try { const content = await entry.content; if (!content) forget(); return content; }
+  catch (error) { forget(); throw error; }
+};
+export const clearOverlayContent = () => contents.clear();
+
+export const getOverlaySnapshot = async (tournamentId, { onlyActive = false, state = null } = {}) => {
+  // The revision is read before the content, so newer content is never filed under it and then missed.
+  state ||= await OverlayState.findOne({ tournament: tournamentId });
+  if (!state) {
+    if (!await Tournament.exists({ _id: tournamentId })) return null;
+    state = await OverlayState.findOneAndUpdate({ tournament: tournamentId }, { $setOnInsert: { tournament: tournamentId } }, { upsert: true, returnDocument: 'after' });
+  }
+  const content = await contentFor(tournamentId, state.revision);
+  if (!content || (onlyActive && content.tournament.active === false)) return null;
+  const { tournament, sponsors, match } = content;
   const activeGraphic = graphic => graphic?.expiresAt && new Date(graphic.expiresAt).getTime() <= Date.now() ? null : graphic;
   return {
     tournamentId: String(tournament._id), revision: state.revision, generatedAt: new Date().toISOString(),
@@ -45,9 +72,9 @@ export const updateOverlayState = async (tournamentId, changes, actorId) => {
     changes = { ...changes, sponsorDeck: {}, ...Object.fromEntries(Array.from({ length: 16 }, (_, slot) => [`mediaLayers.${slot}.visible`, false])) };
   }
   const state = await OverlayState.findOneAndUpdate(
-    { tournament: tournamentId }, { $set: { ...changes, updatedBy: actorId }, $inc: { revision: 1 }, $setOnInsert: { tournament: tournamentId } }, { upsert: true, new: true }
+    { tournament: tournamentId }, { $set: { ...changes, updatedBy: actorId }, $inc: { revision: 1 }, $setOnInsert: { tournament: tournamentId } }, { upsert: true, returnDocument: 'after' }
   );
-  const snapshot = await getOverlaySnapshot(tournamentId);
+  const snapshot = await getOverlaySnapshot(tournamentId, { state });
   await obsAudio.notify(state).catch(() => {});
   await publishOverlayState(snapshot).catch(error => console.error('No se pudo publicar estado de overlay:', error.message));
   return { state, snapshot };

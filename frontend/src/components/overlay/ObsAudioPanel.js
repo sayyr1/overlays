@@ -1,5 +1,6 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import './obs-audio.css';
+import pollWhileVisible from '../../utils/pollWhileVisible';
 
 export default function ObsAudioPanel({ tournament, api }) {
   const [status, setStatus] = useState(null);
@@ -23,8 +24,8 @@ export default function ObsAudioPanel({ tournament, api }) {
   }, [api, apply]);
   useEffect(() => {
     refresh();
-    const timer = setInterval(() => refresh(), 3000);
-    return () => { clearInterval(timer); operation.current += 1; };
+    const stop = pollWhileVisible(() => refresh(), 3000);
+    return () => { stop(); operation.current += 1; };
   }, [refresh]);
   const send = async changes => {
     if (busyRef.current) return;

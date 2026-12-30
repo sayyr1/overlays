@@ -14,6 +14,7 @@ import ReplayBranding from './components/overlay/ReplayBranding';
 import { uploadEventLogo } from './components/overlay/EventLogoField';
 import { clockSeconds as seconds, clockText } from './utils/matchClock';
 import { freeMediaSlot } from './utils/previewSnapshot';
+import pollWhileVisible from './utils/pollWhileVisible';
 import OverlayComposition from "./components/overlay/OverlayComposition";
 import ResponsivePreview from './components/overlay/ResponsivePreview';
 import ProductionConsole from './components/console/ProductionConsole';
@@ -73,10 +74,19 @@ function Overlay() {
   const observed = useRef(null);
   const request = useRef(0);
   const fetching = useRef(false);
+  const again = useRef(false);
+  const fetchedAt = useRef(0);
+  // True only while Pusher is subscribed and has not missed a change.
+  const live = useRef(false);
   const slug = window.location.pathname.split("/").filter(Boolean).pop();
-  const refresh = useCallback(async () => {
-    if (fetching.current) return;
+  const refresh = useCallback(async (scheduled = false) => {
+    if (fetching.current) {
+      // A notice that arrives mid-request may describe something newer than its answer.
+      if (scheduled !== true) again.current = true;
+      return;
+    }
     fetching.current = true;
+    fetchedAt.current = Date.now();
     const version = ++request.current;
     try {
       const data = await api(
@@ -85,6 +95,8 @@ function Overlay() {
       if (version !== request.current) return;
       const next = permanent ? data.snapshot : data;
       if (permanent) outputRevision.current = data.outputRevision;
+      // The poll found a change Pusher never announced (quota, outage): stop trusting it.
+      if (scheduled === true && observed.current && next?.tournamentId === observed.current.tournamentId && next.revision > observed.current.revision) live.current = false;
       setSnapshot(previous => {
         const value = !previous || !next || previous.tournamentId !== next.tournamentId || next.revision >= previous.revision ? next : previous;
         observed.current = value; return value;
@@ -94,26 +106,34 @@ function Overlay() {
       if (version !== request.current) return;
       setError(e.message);
       if (permanent && e.message.includes('HTTP 403')) { observed.current = null; setSnapshot(null); }
-    } finally { fetching.current = false; }
+    } finally {
+      fetching.current = false;
+      if (again.current) { again.current = false; refresh(); }
+    }
   }, [slug, token, permanent]);
-  // Pusher entrega el cambio inmediato; este sondeo corto es la recuperación cuando
-  // Pusher no está configurado o se pierde una notificación.
+  // Pusher entrega el cambio inmediato y el sondeo baja a 10 s. Sin Pusher, o si se
+  // pierde una notificación, vuelve a ser cada 2 s.
   useEffect(() => {
     refresh();
-    const id = setInterval(refresh, 2000);
+    const id = setInterval(() => { if (!live.current || Date.now() - fetchedAt.current >= 9900) refresh(true); }, 2000);
     return () => clearInterval(id);
   }, [refresh]);
-  useEffect(() => {
-    if (!slug || !token) return undefined;
-    const heartbeat = () =>
-      api(
-        permanent ? `/overlay/output/heartbeat?token=${encodeURIComponent(token)}` : `/overlay/tournaments/${encodeURIComponent(slug)}/heartbeat?token=${encodeURIComponent(token)}`,
-        { method: "POST", ...(permanent ? { body: JSON.stringify({ outputRevision: outputRevision.current, tournamentId: observed.current?.tournamentId, stateRevision: observed.current?.revision }) } : {}) },
-      ).catch(() => undefined);
-    heartbeat();
-    const id = window.setInterval(heartbeat, permanent ? 4000 : 12000);
-    return () => window.clearInterval(id);
+  const heartbeat = useCallback(() => {
+    if (!slug || !token) return;
+    api(
+      permanent ? `/overlay/output/heartbeat?token=${encodeURIComponent(token)}` : `/overlay/tournaments/${encodeURIComponent(slug)}/heartbeat?token=${encodeURIComponent(token)}`,
+      { method: "POST", ...(permanent ? { body: JSON.stringify({ outputRevision: outputRevision.current, tournamentId: observed.current?.tournamentId, stateRevision: observed.current?.revision }) } : {}) },
+    ).catch(() => undefined);
   }, [slug, token, permanent]);
+  useEffect(() => {
+    heartbeat();
+    const id = window.setInterval(heartbeat, permanent ? 6000 : 12000);
+    return () => window.clearInterval(id);
+  }, [heartbeat, permanent]);
+  // Confirms each change as soon as it is drawn instead of on the next heartbeat.
+  useEffect(() => {
+    if (permanent && snapshot?.tournamentId) heartbeat();
+  }, [heartbeat, permanent, snapshot?.tournamentId, snapshot?.revision]);
   useEffect(() => {
     const key = process.env.REACT_APP_PUSHER_KEY || window.__VITE_PUSHER_KEY__;
     const cluster =
@@ -129,12 +149,15 @@ function Overlay() {
     const channel = pusher.subscribe(
       `private-overlay-${snapshot.tournamentId}`,
     );
-    channel.bind("overlay-invalidated", refresh);
-    channel.bind("overlay-state", next => setSnapshot(old => {
+    channel.bind("overlay-invalidated", () => { live.current = true; refresh(); });
+    channel.bind("overlay-state", next => { live.current = true; setSnapshot(old => {
       const value = old?.tournamentId === next.tournamentId && next.revision > old.revision ? next : old;
       observed.current = value; return value;
-    }));
-    return () => pusher.disconnect();
+    }); });
+    // Also covers whatever changed between the first load and the subscription.
+    channel.bind("pusher:subscription_succeeded", () => { live.current = true; refresh(); });
+    pusher.connection.bind("state_change", ({ current }) => { if (current !== "connected") live.current = false; });
+    return () => { live.current = false; pusher.disconnect(); };
   }, [snapshot?.tournamentId, slug, token, refresh, permanent]);
   return error && !snapshot ? (
     <div className="overlay-error">Enlace del overlay no válido.</div>
@@ -164,10 +187,10 @@ function RemoteControl() {
   }, [slug, token]);
   useEffect(() => {
     refresh();
-    const refreshTimer = window.setInterval(refresh, 3000);
+    const stopRefresh = pollWhileVisible(refresh, 3000);
     const clockTimer = window.setInterval(() => setNow(Date.now()), 1000);
     return () => {
-      window.clearInterval(refreshTimer);
+      stopRefresh();
       window.clearInterval(clockTimer);
     };
   }, [refresh]);
@@ -495,8 +518,8 @@ function Dashboard({ admin, setAdmin }) {
         seen = next.revision;
       } catch { /* Connection feedback is handled by the health indicator. */ }
     };
-    const timer = window.setInterval(refresh, 3000);
-    return () => { mounted = false; window.clearInterval(timer); };
+    const stop = pollWhileVisible(refresh, 3000);
+    return () => { mounted = false; stop(); };
   }, [selected?._id, activeMatchId, load]);
   useEffect(() => {
     let mounted = true;

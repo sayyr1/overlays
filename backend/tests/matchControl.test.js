@@ -25,7 +25,7 @@ const setup = (t, extra = {}) => {
   t.mock.method(SportsEvent, 'create', async event => { store.events.push({ ...structuredClone({ type: event.type, reversible: event.reversible, changes: event.changes, clockDelta: event.clockDelta }), _id: store.events.length, undoneAt: null }); });
   t.mock.method(SportsEvent, 'findOneAndUpdate', () => ({ lean: async () => { const event = store.events.findLast(item => item.reversible && !item.undoneAt); if (event) event.undoneAt = new Date(); return event || null; } }));
   t.mock.method(OverlayState, 'findOneAndUpdate', async (_, update) => { if (update.$set) store.graphics.push(update.$set.temporaryGraphic); return { revision: 1 }; });
-  t.mock.method(Tournament, 'findById', () => ({ populate: async () => null }));
+  t.mock.method(Tournament, 'findById', async () => null);
   t.mock.method(obsAudio, 'notify', async () => {});
   store.run = (action, input) => runMatchControl({ matchId: ids.match, input: { action, ...input } });
   store.undo = () => undoLastAction({ matchId: ids.match });

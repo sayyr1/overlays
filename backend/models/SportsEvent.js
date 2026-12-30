@@ -7,4 +7,5 @@ const eventSchema = new mongoose.Schema({
   changes: { type: [new mongoose.Schema({ path: String, from: mongoose.Schema.Types.Mixed, to: mongoose.Schema.Types.Mixed }, { _id: false })], default: undefined }, clockDelta: Number,
   actor: { type: mongoose.Schema.Types.ObjectId, ref: 'SportsAdmin' }, reversible: { type: Boolean, default: true }, undoneAt: Date
 }, { timestamps: true });
+eventSchema.index({ match: 1, createdAt: -1 });
 export default mongoose.models.SportsEvent || mongoose.model('SportsEvent', eventSchema);

@@ -5,9 +5,11 @@ import OverlayState from '../models/OverlayState.js';
 
 export const outputTokenHash = token => crypto.createHash('sha256').update(String(token)).digest('hex');
 export async function getOutput() {
+  const existing = await ObsOutput.findOne({ key: 'program' }).select('+token +tokenHash').lean();
+  if (existing) return existing;
   await ObsOutput.init();
   const token = crypto.randomBytes(32).toString('base64url');
-  return ObsOutput.findOneAndUpdate({ key: 'program' }, { $setOnInsert: { key: 'program', token, tokenHash: outputTokenHash(token) } }, { upsert: true, new: true }).select('+token +tokenHash').lean();
+  return ObsOutput.findOneAndUpdate({ key: 'program' }, { $setOnInsert: { key: 'program', token, tokenHash: outputTokenHash(token) } }, { upsert: true, returnDocument: 'after' }).select('+token +tokenHash').lean();
 }
 export async function outputView(output, now = Date.now()) {
   const [event, state] = output.tournament ? await Promise.all([

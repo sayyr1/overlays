@@ -9,6 +9,7 @@ import { fileURLToPath } from 'url';
 import sportsRoutes from './routes/sports.js';
 import { createOriginPolicy } from './services/originPolicy.js';
 import { obsAudio } from './services/obsAudioService.js';
+import { connectDatabase } from './services/database.js';
 
 dotenv.config();
 const app = express();
@@ -30,7 +31,7 @@ const initializeServer = async () => {
   initializationPromise = (async () => {
     const mongoUri = process.env.MONGODB_URI || process.env.MONGO_URI;
     if (!mongoUri) throw new Error('MONGODB_URI no está configurada');
-    if (mongoose.connection.readyState === 0) await mongoose.connect(mongoUri);
+    if (mongoose.connection.readyState === 0) await connectDatabase(mongoUri);
     else if (mongoose.connection.readyState === 2) await mongoose.connection.asPromise();
     if (!isVercelRuntime) await obsAudio.load();
     return mongoose.connection;

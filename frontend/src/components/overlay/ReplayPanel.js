@@ -1,6 +1,7 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import './replay.css';
 import ControlIcon from './ControlIcon';
+import pollWhileVisible from '../../utils/pollWhileVisible';
 
 export default function ReplayPanel({ tournament, api, onConfigure }) {
   const [status, setStatus] = useState(null);
@@ -17,7 +18,7 @@ export default function ReplayPanel({ tournament, api, onConfigure }) {
     try { const data = await api('/obs/audio'); if (id === sequence.current) { setStatus(data); setError(''); } }
     catch (e) { if (id === sequence.current) setError(e.message); }
   }, [api]);
-  useEffect(() => { refresh(); const timer = setInterval(refresh, 2000); return () => { clearInterval(timer); sequence.current += 1; }; }, [refresh]);
+  useEffect(() => { refresh(); const stop = pollWhileVisible(refresh, 2000); return () => { stop(); sequence.current += 1; }; }, [refresh]);
   const send = async (action, clipId, extra = {}) => {
     if (pending.current) return false;
     pending.current = true; setBusy(true); setError(''); const id = ++sequence.current;

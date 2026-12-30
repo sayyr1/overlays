@@ -27,7 +27,7 @@ El panel incorpora biblioteca compartida, 16 capas de media, presets, reproducci
 - `api/index.mjs`: entrada serverless de Vercel.
 - La URL `/overlay/torneo/:slug?token=…` es de solo lectura y se conserva al cambiar el partido activo.
 
-El overlay consulta el estado al abrir y cada 15 segundos como recuperación; también escucha un canal privado de Pusher. Cada estado tiene una `revision`, por lo que los eventos antiguos se descartan.
+El overlay consulta el estado al abrir y cada 10 segundos como recuperación (cada 2 si Pusher no está disponible); también escucha un canal privado de Pusher. Cada estado tiene una `revision`, por lo que los eventos antiguos se descartan.
 
 ## Instalación
 

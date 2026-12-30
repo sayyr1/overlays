@@ -52,6 +52,7 @@ test('the route needs an administrator and only accepts scenes reported by OBS',
   t.after(() => { if (previous === undefined) delete process.env.JWT_SECRET; else process.env.JWT_SECRET = previous; });
   t.mock.method(SportsAdmin, 'findById', async () => ({ active: true }));
   const bridge = { heartbeatAt: new Date(), status: { connected: true, scenes: { current: 'Cancha', list: ['Cancha', 'Final'], error: '' } }, commands: [] };
+  t.mock.method(ObsBridge, 'findOne', () => ({ select: () => ({ lean: async () => bridge }) }));
   t.mock.method(ObsBridge, 'findOneAndUpdate', (filter, update) => {
     if (update.$push) bridge.commands = [...bridge.commands, ...update.$push.commands.$each];
     return { select: () => ({ lean: async () => bridge }) };

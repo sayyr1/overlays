@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
+import pollWhileVisible from '../../utils/pollWhileVisible';
 
 export default function useObsStatus(api) {
   const [state, setState] = useState({ output: null, obs: null, online: null, error: '', seenAt: null });
@@ -14,8 +15,8 @@ export default function useObsStatus(api) {
   }, [api]);
   useEffect(() => {
     refresh();
-    const timer = setInterval(refresh, 3000);
-    return () => { clearInterval(timer); operation.current += 1; };
+    const stop = pollWhileVisible(refresh, 3000);
+    return () => { stop(); operation.current += 1; };
   }, [refresh]);
   return { ...state, refresh };
 }

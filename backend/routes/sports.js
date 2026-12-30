@@ -22,11 +22,12 @@ import obsSceneRouter from './obsScene.js';
 import obsOutputRouter from './obsOutput.js';
 import { getOutput } from '../services/obsOutput.js';
 import { requireSportsAdmin, createSportsSession, sportsCookieOptions } from '../middleware/sportsAuth.js';
-import { authenticateOverlayChannel, overlayChannel } from '../services/sportsRealtime.js';
+import { authenticateOverlayChannel, invalidateOverlay, overlayChannel } from '../services/sportsRealtime.js';
 import { findTournamentByOverlayToken, findTournamentByRemoteToken, getOverlaySnapshot, hashOverlayToken, issueOverlayToken, recordOverlayHeartbeat, updateOverlayState } from '../services/overlayStateService.js';
 import { runMatchControl, undoLastAction } from '../services/matchControlService.js';
 import { activateMatch } from '../services/activeMatch.js';
 import { broadcastChanges, defaultBroadcastScenes } from '../services/broadcastConfig.js';
+import { databaseDiagnostics } from '../services/database.js';
 
 const router = express.Router();
 const upload = multer({ storage: multer.memoryStorage(), limits: { fileSize: 5 * 1024 * 1024 }, files: 1 }, { });
@@ -55,6 +56,7 @@ router.post('/auth/login', asyncRoute(async (req, res) => {
   loginAttempts.delete(email); cookie(res, createSportsSession(admin)); return res.json({ admin: adminView(admin) });
 }));
 router.post('/auth/logout', (req, res) => { res.clearCookie('sports_session', { ...sportsCookieOptions, maxAge: undefined }); res.status(204).end(); });
+router.get('/diagnostics/mongo', requireSportsAdmin, asyncRoute(async (req, res) => { res.set('Cache-Control', 'no-store'); res.json(await databaseDiagnostics()); }));
 router.get('/auth/me', requireSportsAdmin, (req, res) => res.json({ admin: adminView(req.sportsAdmin) }));
 
 router.get('/tournaments', requireSportsAdmin, asyncRoute(async (req, res) => res.json(await Tournament.find().sort({ createdAt: -1 }).populate('activeMatch'))));
@@ -93,7 +95,7 @@ router.post('/tournaments/:id/broadcast/control', requireSportsAdmin, asyncRoute
   res.json(await updateOverlayState(tournament._id, broadcastChanges(tournament, req.body || {}), req.sportsAdmin._id));
 }));
 router.get('/tournaments/:id/overlay-state', requireSportsAdmin, asyncRoute(async (req, res) => { if (invalidId(res, req.params.id)) return; const snapshot = await getOverlaySnapshot(req.params.id); if (!snapshot) return res.status(404).json({ message: 'Torneo no encontrado.' }); res.json(snapshot); }));
-router.put('/tournaments/:id', requireSportsAdmin, asyncRoute(async (req, res) => { if (invalidId(res, req.params.id)) return; const values = pick(req.body || {}, ['name', 'season', 'startDate', 'endDate', 'logo', 'active', 'colors', 'branding']); if (req.body?.slug) values.slug = slugify(req.body.slug); const tournament = await Tournament.findByIdAndUpdate(req.params.id, values, { new: true, runValidators: true }); if (!tournament) return res.status(404).json({ message: 'Torneo no encontrado.' }); await updateOverlayState(tournament._id, {}, req.sportsAdmin._id); res.json(tournament); }));
+router.put('/tournaments/:id', requireSportsAdmin, asyncRoute(async (req, res) => { if (invalidId(res, req.params.id)) return; const values = pick(req.body || {}, ['name', 'season', 'startDate', 'endDate', 'logo', 'active', 'colors', 'branding']); if (req.body?.slug) values.slug = slugify(req.body.slug); const tournament = await Tournament.findByIdAndUpdate(req.params.id, values, { new: true, runValidators: true }); if (!tournament) return res.status(404).json({ message: 'Torneo no encontrado.' }); await updateOverlayState(tournament._id, {}, req.sportsAdmin._id); if (tournament.active === false) await invalidateOverlay(tournament._id).catch(error => console.error('No se pudo avisar al overlay:', error.message)); res.json(tournament); }));
 router.post('/tournaments/:id/overlay-token', requireSportsAdmin, asyncRoute(async (req, res) => { if (invalidId(res, req.params.id)) return; const token = issueOverlayToken(); const tournament = await Tournament.findByIdAndUpdate(req.params.id, { overlayTokenHash: hashOverlayToken(token), overlayTokenPrefix: token.slice(0, 8) }, { new: true }); if (!tournament) return res.status(404).json({ message: 'Torneo no encontrado.' }); res.json({ overlayToken: token, overlayUrl: `/overlay/torneo/${tournament.slug}?token=${token}` }); }));
 router.post('/tournaments/:id/remote-token', requireSportsAdmin, asyncRoute(async (req, res) => { if (invalidId(res, req.params.id)) return; const token = issueOverlayToken(); const tournament = await Tournament.findByIdAndUpdate(req.params.id, { remoteTokenHash: hashOverlayToken(token), remoteTokenPrefix: token.slice(0, 8) }, { new: true }); if (!tournament) return res.status(404).json({ message: 'Torneo no encontrado.' }); res.json({ remoteToken: token, remoteUrl: `/control-remoto/${tournament.slug}?token=${token}` }); }));
 router.post('/tournaments/:id/active-match', requireSportsAdmin, asyncRoute(async (req, res) => { if (invalidId(res, req.params.id) || invalidId(res, req.body?.matchId)) return; res.json(await activateMatch({ tournamentId: req.params.id, matchId: req.body.matchId, actorId: req.sportsAdmin._id })); }));
@@ -110,7 +112,13 @@ router.get('/players/by-tournament/:tournamentId', requireSportsAdmin, asyncRout
   const teamIds = await SportsTeam.find(teamFilter(req.params.tournamentId)).distinct('_id');
   res.json(await SportsPlayer.find({ team: { $in: teamIds } }).sort({ fullName: 1 }));
 }));
-crud('/players', SportsPlayer, ['team', 'fullName', 'sportsName', 'number', 'position', 'photo', 'starter', 'captain', 'goalkeeper', 'active'], req => req.query.team ? { team: req.query.team } : {});
+// A corrected name must reach a lineup that is already on air.
+const playerChanged = async (player, req) => {
+  if (req.method === 'POST') return;
+  const matches = await SportsMatch.find({ $or: [{ 'lineups.home.player': player._id }, { 'lineups.away.player': player._id }] }).distinct('_id');
+  for (const event of matches.length ? await Tournament.find({ activeMatch: { $in: matches } }).select('_id').lean() : []) await updateOverlayState(event._id, {}, req.sportsAdmin._id);
+};
+crud('/players', SportsPlayer, ['team', 'fullName', 'sportsName', 'number', 'position', 'photo', 'starter', 'captain', 'goalkeeper', 'active'], req => req.query.team ? { team: req.query.team } : {}, playerChanged);
 const sponsorFields = ['name', 'headline', 'description', 'location', 'phone', 'url', 'category', 'backgroundColor', 'textColor', 'accentColor', 'active', 'logo', 'mediaLogo', 'mediaMotion', 'mediaVideo', 'videoMuted'];
 router.get('/sponsors', requireSportsAdmin, asyncRoute(async (req, res) => {
  if (req.query.tournament && invalidId(res, req.query.tournament)) return;

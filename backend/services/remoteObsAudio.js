@@ -1,4 +1,5 @@
 import crypto from 'node:crypto';
+import { isDeepStrictEqual } from 'node:util';
 import ObsBridge from '../models/ObsBridge.js';
 import OverlayState from '../models/OverlayState.js';
 
@@ -26,7 +27,9 @@ export function remoteAudioView(bridge, now = Date.now()) {
     message: !fresh ? bridge.tokenHash ? 'El puente de casa está desconectado. Inícialo en la computadora donde está OBS.' : 'Vincula la computadora de casa para controlar OBS desde Internet.' : !sameSource ? 'Aplicando la fuente seleccionada en OBS…' : report.message || '',
   };
 }
-export const getBridge = () => ObsBridge.findOneAndUpdate({ key: 'home' }, { $setOnInsert: { key: 'home' } }, { upsert: true, new: true }).select('+tokenHash').lean();
+// The panel asks for this every few seconds: only the first read ever writes.
+export const getBridge = async () => await ObsBridge.findOne({ key: 'home' }).select('+tokenHash').lean()
+  || ObsBridge.findOneAndUpdate({ key: 'home' }, { $setOnInsert: { key: 'home' } }, { upsert: true, returnDocument: 'after' }).select('+tokenHash').lean();
 export const remoteObsAudio = {
   async status() { return remoteAudioView(await getBridge()); },
   async pair() {
@@ -46,15 +49,21 @@ export const remoteObsAudio = {
     return remoteAudioView(next);
   },
 };
+// The bridge reports every 1.5 s. An identical report is stored at most every
+// 5 s, well inside the 15 s that bridgeFresh allows.
+const nothingNew = (bridge, agentId, report, acknowledged, now) => bridge.agentId === agentId
+  && now - new Date(bridge.heartbeatAt || 0) < 5000
+  && !(bridge.commands || []).some(command => acknowledged.includes(command.id) || new Date(command.expiresAt) <= now)
+  && isDeepStrictEqual(bridge.status, report);
 export async function bridgePoll(bridge, agentId, report, acknowledged) {
   const now = new Date();
-  const owned = await ObsBridge.findOneAndUpdate(
+  const owned = nothingNew(bridge, agentId, report, acknowledged, now) ? bridge : await ObsBridge.findOneAndUpdate(
     { _id: bridge._id, tokenHash: bridge.tokenHash, $or: [{ agentId }, { agentId: null }, { heartbeatAt: { $lt: new Date(now.getTime() - 15000) } }] },
     { $set: { agentId, heartbeatAt: now, status: report }, $pull: { commands: { $or: [{ id: { $in: acknowledged } }, { expiresAt: { $lte: now } }] } } },
     { new: true },
   ).lean();
   if (!owned) throw Object.assign(new Error('Ya hay otro puente conectado, o la vinculación fue reemplazada.'), { status: 409 });
-  const state = owned.tournament ? await OverlayState.findOne({ tournament: owned.tournament }).lean() : null;
+  const state = owned.tournament ? await OverlayState.findOne({ tournament: owned.tournament }).select('sponsorDeck').lean() : null;
   return {
     serverTime: new Date().toISOString(),
     settings: { revision: owned.revision, inputName: owned.inputName, tournamentId: owned.tournament ? String(owned.tournament) : null, duckEnabled: owned.duckEnabled, ambientPercent: owned.ambientPercent },

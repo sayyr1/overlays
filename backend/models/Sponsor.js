@@ -24,4 +24,5 @@ const sponsorSchema = new mongoose.Schema({
   mediaVideo: { type: String },
   logo: mediaSchema
 }, { timestamps: true });
+sponsorSchema.index({ 'assignments.tournament': 1 });
 export default mongoose.models.Sponsor || mongoose.model('Sponsor', sponsorSchema);

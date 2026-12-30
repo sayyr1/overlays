@@ -15,7 +15,7 @@ const cup = 'b'.repeat(24), first = 'a'.repeat(24), second = 'c'.repeat(24), for
 // Records every write in order: here the order is what protects the audience.
 const setup = (t, activeMatch) => {
   const store = { tournament: { _id: cup, activeMatch }, writes: [] };
-  t.mock.method(Tournament, 'findById', () => ({ select: () => ({ lean: async () => store.tournament }), populate: async () => null }));
+  t.mock.method(Tournament, 'findById', () => Object.assign(Promise.resolve(null), { select: () => ({ lean: async () => store.tournament }) }));
   t.mock.method(Tournament, 'findByIdAndUpdate', async (_, update) => { store.writes.push(['match', update.activeMatch]); store.tournament = { ...store.tournament, ...update }; return store.tournament; });
   t.mock.method(SportsMatch, 'findOne', filter => ({ select: () => ({ lean: async () => (filter.tournament === cup && [first, second].includes(filter._id) ? { _id: filter._id } : null) }) }));
   t.mock.method(OverlayState, 'findOneAndUpdate', async (_, update) => { const { updatedBy, ...changes } = update.$set; store.writes.push(['output', changes]); return { revision: store.writes.length }; });

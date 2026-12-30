@@ -2,7 +2,7 @@
 
 Fecha: 2026-12-28 · Commit revisado: `d1f34cc`
 
-> **Actualización, 2026-12-28:** los puntos 1 a 9 están corregidos en el código, pendientes de desplegar. Las cifras y descripciones de abajo son las del commit revisado.
+> **Actualización, 2026-12-28:** los puntos 1 a 9 están corregidos en el código, pendientes de desplegar. El 10 se corrigió el 2026-12-30. Las cifras y descripciones de abajo son las del commit revisado.
 
 ## Resumen
 
@@ -104,7 +104,7 @@ El panel usa el código dentro de [sports.js](../backend/routes/sports.js); el c
 
 **Arreglo aplicado:** ambos usan el servicio, con tests en `matchControl.test.js`.
 
-### 10. Demasiadas consultas en segundo plano
+### 10. Demasiadas consultas en segundo plano ✅ Corregido
 
 | Origen | Intervalo | Peticiones por hora |
 |---|---|---|
@@ -115,7 +115,7 @@ El panel usa el código dentro de [sports.js](../backend/routes/sports.js); el c
 
 El overlay consulta cada 2 s aunque Pusher esté conectado. Cada lectura de estado ejecuta además un `findOneAndUpdate`.
 
-**Arreglo:** con Pusher conectado, consultar cada 15 a 30 s; volver a 2 s si se cae. Leer con `findOne` y crear el estado solo si falta.
+**Arreglo aplicado:** con Pusher suscrito, el overlay consulta cada 10 s y vuelve a 2 s si falla. Las lecturas ya no escriben. Mediciones en [mongodb.md](mongodb.md).
 
 ### 11. El login se puede bloquear desde fuera
 
@@ -191,7 +191,7 @@ También sobran:
 ## Plan propuesto
 
 1. **Antes del próximo evento:** desplegar los puntos 1 a 9, ya corregidos.
-2. **Operación:** puntos 10 a 13 y la integración continua.
+2. **Operación:** puntos 11 a 13 y la integración continua.
 3. **Limpieza:** puntos 14 y 17.
 4. **Estructura:** punto 15 y la migración a Vite.
 

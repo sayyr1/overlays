@@ -23,7 +23,7 @@ test('permanent output copies are stable, switching is explicit, and browser ack
     document.revision += update.$inc?.revision || 0;
     return query({ ...document });
   });
-  t.mock.method(ObsOutput, 'findOne', filter => query(filter.tokenHash === document?.tokenHash ? { ...document } : null));
+  t.mock.method(ObsOutput, 'findOne', filter => query(document && (!filter.tokenHash || filter.tokenHash === document.tokenHash) ? { ...document } : null));
   t.mock.method(ObsOutput, 'updateOne', async (filter, update) => { acknowledgement = { filter, update }; Object.assign(document, update.$set); if (update.$max) document.seenStateRevision = Math.max(document.seenStateRevision, update.$max.seenStateRevision); });
   t.mock.method(ObsBridge, 'updateOne', async () => ({}));
   t.mock.method(Tournament, 'findById', id => query(String(id) === eventId ? { _id: eventId, name: 'Evento elegido', active } : null));
@@ -56,8 +56,14 @@ test('permanent output copies are stable, switching is explicit, and browser ack
   await beat({ outputRevision: revision, tournamentId: eventId, stateRevision: 12 });
   assert.equal(acknowledgement.filter.revision, revision);
   assert.equal((await (await call('/obs/output')).json()).stateConfirmed, true);
+  acknowledgement = null;
+  await beat({ outputRevision: revision, tournamentId: eventId, stateRevision: 12 });
+  assert.equal(acknowledgement, null, 'a repeated signal is not stored again');
   await beat({ outputRevision: revision, tournamentId: eventId, stateRevision: 3 });
   assert.equal(document.seenStateRevision, 12);
+  document.lastSeenAt = new Date(Date.now() - 6000);
+  await beat({ outputRevision: revision, tournamentId: eventId, stateRevision: 12 });
+  assert.ok(Date.now() - document.lastSeenAt < 1000, 'the connection signal stays fresh');
   document.lastSeenAt = new Date(Date.now() - 30000);
   assert.equal((await (await call('/obs/output')).json()).stateConfirmed, false);
   active = false;

@@ -80,7 +80,7 @@ docs/                     Guías y auditoría
 | `revision` | Aumenta en cada cambio |
 
 1. Toda escritura de la salida pasa por `updateOverlayState()`: guarda, suma `revision` y publica. No escribas `OverlayState` por otra vía; solo quedan fuera crear o borrar el evento y el latido.
-2. `getOverlaySnapshot()` arma el estado completo que reciben los clientes.
+2. `getOverlaySnapshot()` arma el estado completo que reciben los clientes. Reutiliza evento, partido y auspiciantes mientras no cambie `revision`: un cambio visible que no pase por `updateOverlayState()` tardaría hasta 15 s en verse.
 3. `OverlayComposition` lo dibuja en 1920 × 1080 transparente. La vista previa usa el mismo componente.
 4. **El tiempo no se transmite.** Reloj, caducidad, videos y publicidad se calculan en el cliente a partir de marcas del servidor, así que recargar OBS recupera el punto correcto.
 
@@ -108,9 +108,9 @@ docs/                     Guías y auditoría
 
 | Cliente | Sondeo |
 |---|---|
-| Overlay | 2 s; latido cada 4 s (permanente) o 12 s (por evento) |
-| Panel y control remoto | 3 s |
-| Estado de OBS en el panel | 4 s; repeticiones, 2 s |
+| Overlay | 10 s con Pusher suscrito, 2 s sin él; latido cada 6 s (permanente) o 12 s (por evento) |
+| Panel y control remoto | 3 s; se detiene con la pestaña oculta |
+| Estado de OBS en el panel | 3 s; repeticiones, 2 s |
 | Puente | 1,5 s más la respuesta |
 
 - **Salida permanente:** `ObsOutput` indica qué evento está en aire. Abrir otro evento en el panel no la cambia. "Overlay confirmado" exige que OBS reconozca la revisión vigente.
@@ -129,6 +129,7 @@ npm --prefix backend start                 # API en :5000
 npm --prefix frontend start                # Panel en :3000
 npm --prefix backend run create-admin
 npm --prefix backend run seed-demo         # Escribe datos ficticios en la base configurada
+npm --prefix backend run ensure-indexes    # Crea los índices que falten en la base configurada
 npm --prefix backend run obs-bridge -- --config "<ruta>/obs-bridge.json"
 
 npm --prefix backend test
@@ -146,6 +147,7 @@ Un fallo aquí afecta la transmisión. Lee sus tests antes de cambiarlos y ejec�
 | Archivo | Responsabilidad |
 |---|---|
 | `backend/services/overlayStateService.js` | Estado, revisiones y tokens |
+| `backend/services/database.js` | Conexión a MongoDB, límites del pool y métricas |
 | `backend/services/matchControlService.js`, `matchMutation.js`, `sportsClock.js` | Marcador, reloj y deshacer |
 | `backend/services/activeMatch.js` | Cambio de partido sin mezclar datos al aire |
 | `backend/services/sponsorDeck.js`, `frontend/src/utils/sponsorPlayback.js` | Publicidad |
@@ -168,7 +170,8 @@ Un fallo aquí afecta la transmisión. Lee sus tests antes de cambiarlos y ejec�
 
 ## Restricciones técnicas
 
-- Vercel no conserva memoria ni disco entre invocaciones: sin estado en el proceso ni tareas en segundo plano.
+- Vercel no conserva memoria ni disco entre invocaciones: sin estado en el proceso ni tareas en segundo plano. La memoria solo sirve para ahorrar lecturas que MongoDB pueda validar.
+- MongoDB Atlas gratuito admite 500 conexiones y cada instancia de Vercel abre las suyas. No añadas sondeos, lecturas con `upsert` ni telemetría de alta frecuencia: ver [docs/mongodb.md](docs/mongodb.md).
 - La API en Vercel no alcanza OBS; solo el puente llega.
 - Lienzo fijo de 1920 × 1080 y fondo transparente. La transparencia en video requiere WebM con canal alfa.
 - Límites: Vercel rechaza peticiones de unos 4,4 MB o más, antes del límite de 5 MB de `/upload`; por eso `prepareLogo` reduce los logos en el navegador. Biblioteca: imagen 10 MB y video 100 MB, directo a Cloudinary.
@@ -196,6 +199,7 @@ Riesgos conocidos y mejoras pendientes: [auditoría](docs/auditoria.md).
 |---|---|
 | Uso, instalación y despliegue | [README.md](README.md) |
 | Puente, audio, repeticiones y enlace permanente | [docs/obs-bridge.md](docs/obs-bridge.md) |
+| Conexiones, consultas e índices de MongoDB | [docs/mongodb.md](docs/mongodb.md) |
 | Media y capas | [docs/media-phase-1.md](docs/media-phase-1.md) |
 | Equipos | [docs/team-library.md](docs/team-library.md) |
 | Diseño deportivo | [docs/football-design.md](docs/football-design.md) |

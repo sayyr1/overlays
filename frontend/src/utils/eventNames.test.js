@@ -17,3 +17,9 @@ test('un tipo desconocido no queda en blanco', () => {
   expect(eventName({ type: 'tipo_nuevo' })).toBe('tipo nuevo');
   expect(eventName({})).toBe('Acción');
 });
+test('el historial distingue un penal anotado de uno fallado', () => {
+  const team = { shortName: 'Ibarra' };
+  expect(eventName({ type: 'penal_convertido', team })).toBe('Penal anotado de Ibarra');
+  expect(eventName({ type: 'penal_fallado', team })).toBe('Penal fallado de Ibarra');
+  expect(eventName({ type: 'correccion_penales' })).toBe('Penales corregidos');
+});

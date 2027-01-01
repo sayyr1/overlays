@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { sponsorDeckChanges, sponsorPiece } from '../services/sponsorDeck.js';
+import { audibleCommercial } from '../services/obsAmbient.js';
 import MediaAsset from '../models/MediaAsset.js';
 const logo = { id: 'logo', kind: 'logo', name: 'Marca', duration: 10, muted: true };
 const video = { id: 'video', kind: 'video', name: 'Anuncio', duration: 24, muted: false };
@@ -36,4 +37,28 @@ test('video scheduling uses provider duration, never the logo duration', async t
   assert.equal(logoPiece.muted, true);
   t.mock.method(MediaAsset, 'findById', () => ({ lean: async () => ({ kind: 'video', duration: 0, secureUrl: '/ad.mp4' }) }));
   assert.equal(await sponsorPiece(sponsor, 'video'), null);
+});
+test('a logo piece carries its own copy of the details, without the empty ones', async () => {
+  const sponsor = { _id: 'brand', name: 'Marca', headline: 'Titular', category: 'Auspiciante oficial', description: 'Mensaje', location: '', phone: '099 000 0000', url: 'https://marca.ec', accentColor: '#112233', logo: { secureUrl: '/logo.png' } };
+  const piece = await sponsorPiece(sponsor, 'logo');
+  assert.deepEqual([piece.category, piece.headline, piece.description, piece.phone, piece.url, piece.accentColor], ['Auspiciante oficial', 'Titular', 'Mensaje', '099 000 0000', 'https://marca.ec', '#112233']);
+  assert.equal('location' in piece, false);
+  // Editing the brand afterwards does not touch what is on air.
+  sponsor.description = 'Otro mensaje';
+  assert.equal(piece.description, 'Mensaje');
+});
+test('an animation keeps its own duration, never has sound and only fills the screen when drawn for it', async t => {
+  const sponsor = { _id: 'brand', name: 'Marca', mediaMotion: '012345678901234567890123', durationSeconds: 30, videoMuted: false, description: 'Mensaje', logo: { secureUrl: '/logo.png' } };
+  const clip = extra => t.mock.method(MediaAsset, 'findById', () => ({ lean: async () => ({ kind: 'video', duration: 6.5, secureUrl: '/motion.webm', ...extra }) }));
+  clip({ width: 1920, height: 1080 });
+  const motion = await sponsorPiece(sponsor, 'motion');
+  assert.deepEqual([motion.kind, motion.duration, motion.muted, motion.full, motion.description], ['motion', 6.5, true, true, undefined]);
+  clip({ width: 1920, height: 200 });
+  assert.equal((await sponsorPiece(sponsor, 'motion')).full, false);
+  clip({ duration: 0 });
+  assert.equal(await sponsorPiece(sponsor, 'motion'), null);
+  assert.equal(await sponsorPiece({ ...sponsor, mediaMotion: undefined }, 'motion'), null);
+  const deck = sponsorDeckChanges({}, { action: 'manual_motion' }, [motion], new Date(0)).sponsorDeck;
+  assert.deepEqual([deck.ads.duration, deck.logos], [6.5, null]);
+  assert.equal(audibleCommercial(deck, 1000), false);
 });

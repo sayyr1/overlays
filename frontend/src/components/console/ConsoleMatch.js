@@ -1,5 +1,7 @@
 import React, { useState } from 'react';
 import { clockSeconds, clockText } from '../../utils/matchClock';
+import { inShootout, shootoutOf } from '../../utils/shootout';
+import Kicks from '../overlay/Kicks';
 import { HoldPad, Segments, Sheet } from './ConsoleParts';
 
 const periods = [['Primer tiempo', '1.º'], ['Descanso', 'Descanso'], ['Segundo tiempo', '2.º'], ['Prórroga', 'Extra'], ['Penales', 'Penales']];
@@ -29,9 +31,14 @@ export default function ConsoleMatch({ snapshot, now, locked, control, setClock,
   const scoreboard = Boolean(snapshot.graphics?.scoreboardVisible);
   const music = Boolean(snapshot.graphics?.screenMusic);
   const clockKey = skip.includes('clock');
+  const shootout = shootoutOf(match);
   const stepper = (side, name, label, value, send) => <div className="c-stepper"><span>{label}</span><div>
     <button type="button" aria-label={`Restar ${label.toLowerCase()} a ${name}`} disabled={locked || !value} onClick={() => send(-1)}>−</button><b>{value}</b>
     <button type="button" aria-label={`Sumar ${label.toLowerCase()} a ${name}`} disabled={locked} onClick={() => send(1)}>+</button></div></div>;
+  // Correcting, every kick already taken becomes a key that turns its result around.
+  const kicksOf = (side, name) => { const { scored, taken, kicks } = shootout[side]; return <div className="c-shootout"><span>{taken ? `${scored} de ${taken} ${taken === 1 ? 'penal' : 'penales'}` : 'Sin penales cobrados'}</span>
+    {correcting && taken > 0 ? <><div className="c-kick-fix">{kicks.filter(kick => kick.result).map(({ number, result }) => <button type="button" key={number} disabled={locked} aria-label={`Cobro ${number} de ${name}: ${result === '1' ? 'anotado. Cambiar a fallado' : 'fallado. Cambiar a anotado'}`} onClick={() => control('penalty_correct', { side, index: number - 1, scored: result !== '1' })}><span className="c-kicks" aria-hidden="true"><i data-kick={result === '1' ? 'scored' : 'missed'} /></span></button>)}</div>
+      <button type="button" aria-label={`Quitar el último penal de ${name}`} disabled={locked} onClick={() => control('penalty_correct', { side, delta: -1 })}>Quitar último</button></> : <Kicks className="c-kicks" team={shootout[side]} />}</div>; };
   return <>
     <section className="c-card" aria-label="Reloj del partido">
       <div className={`c-clock ${clockKey ? 'is-short' : ''}`}><button type="button" disabled={locked} onClick={() => setClock({ add: -10 })}>−10 s</button><strong>{clockText(clock, now)}</strong><button type="button" disabled={locked} onClick={() => setClock({ add: 10 })}>+10 s</button>
@@ -45,14 +52,15 @@ export default function ConsoleMatch({ snapshot, now, locked, control, setClock,
       const cards = match.discipline?.[side] || {};
       return <section className="c-card" key={side} aria-label={name}>
         <header><span>{name}</span><strong>{match.score?.[side] || 0}</strong></header>
-        {!skip.includes(`goal_${side}`) && <button type="button" className="c-goal" disabled={locked} onClick={() => onGoal(side)}>Gol</button>}
+        {shootout && kicksOf(side, name)}
+        {!skip.includes(`goal_${side}`) && <button type="button" className="c-goal" disabled={locked} onClick={() => onGoal(side)}>{inShootout(match) ? 'Penal' : 'Gol'}</button>}
         <div className="c-cards"><button type="button" aria-label={`Preparar tarjeta amarilla de ${name}`} disabled={locked} onClick={() => onCard('yellow_card', side)}><i className="is-yellow" />{cards.yellowCards || 0}</button><button type="button" aria-label={`Preparar tarjeta roja de ${name}`} disabled={locked} onClick={() => onCard('red_card', side)}><i className="is-red" />{cards.redCards || 0}</button></div>
         {correcting && <>{stepper(side, name, 'Marcador', match.score?.[side] || 0, delta => control('score_adjust', { side, delta }))}
           {stepper(side, name, 'Amarillas', cards.yellowCards || 0, delta => control('discipline', { side, field: 'yellowCards', delta }))}
           {stepper(side, name, 'Rojas', cards.redCards || 0, delta => control('discipline', { side, field: 'redCards', delta }))}</>}
       </section>;
     })}</div>
-    {correcting && <p className="c-hint">Las correcciones se aplican al instante. Sumar una tarjeta aquí también la muestra al aire.</p>}
+    {correcting && <p className="c-hint">Las correcciones se aplican al instante. Sumar una tarjeta aquí también la muestra al aire.{shootout ? ' Toca un penal cobrado para cambiar su resultado.' : ''}</p>}
     <div className="c-row"><button type="button" aria-pressed={correcting} onClick={() => setCorrecting(!correcting)}>{correcting ? 'Terminar corrección' : 'Corregir datos'}</button><button type="button" onClick={() => setSheet('stats')}>Estadísticas</button></div>
     <button type="button" className={`c-line ${scoreboard ? 'is-air' : ''}`} aria-pressed={scoreboard} disabled={locked} onClick={() => control('scoreboard', { visible: !scoreboard })}><span>Marcador en pantalla</span><b>{scoreboard ? 'Al aire, toca para retirar' : 'Oculto, toca para mostrar'}</b></button>
     <button type="button" className="c-line" aria-pressed={music} disabled={locked} onClick={() => control('layer', { field: 'screenMusic', visible: !music })}><span>Música en inicio, medio tiempo y final</span><b>{music ? 'Activada, toca para quitar' : 'Apagada, toca para activar'}</b></button>

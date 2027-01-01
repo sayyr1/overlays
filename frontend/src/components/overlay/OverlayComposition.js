@@ -2,7 +2,10 @@ import { teamCrest } from './TeamBadge';
 import React, { useEffect, useState } from "react";
 import "./broadcast.css";
 import MediaComposition from "./MediaComposition";
+import SponsorStrip from "./SponsorStrip";
 import ScreenMusic from "./ScreenMusic";
+import Kicks from "./Kicks";
+import { shootoutOf } from '../../utils/shootout';
 import { sponsorPlayback } from '../../utils/sponsorPlayback';
 import { teamColor, textOn, visibleOn } from '../../utils/teamColor';
 import './sponsor-deck.css';
@@ -37,6 +40,20 @@ const RedCards = ({ match, side }) => {
   const total = Math.min(5, Number(match.discipline?.[side]?.redCards) || 0);
   return total ? <span className="tv-red-cards" role="img" aria-label={`${total} ${total === 1 ? 'expulsión' : 'expulsiones'}`}>{Array.from({ length: total }, (_, index) => <i key={index} />)}</span> : null;
 };
+function Shootout({ match, shootout }) {
+  const sides = [['home', match.homeTeam, 'LOC'], ['away', match.awayTeam, 'VIS']];
+  return (
+    <div className="tv-shootout" role="img" aria-label={`Penales. ${sides.map(([side, team, fallback]) => `${team?.name || fallback}: ${shootout[side].scored} de ${shootout[side].taken}`).join('. ')}`}>
+      {sides.map(([side, team, fallback]) => (
+        <React.Fragment key={side}>
+          <span className="tv-shootout-team" data-side={side}>{team && <img src={teamCrest(team)} alt="" />}<b>{team?.code || team?.shortName || fallback}</b></span>
+          <strong><span key={shootout[side].scored}>{shootout[side].scored}</span></strong>
+          <Kicks className="tv-kicks" team={shootout[side]} />
+        </React.Fragment>
+      ))}
+    </div>
+  );
+}
 
 export default function OverlayComposition({ snapshot, preview = false }) {
   const [now, setNow] = useState(Date.now());
@@ -49,8 +66,10 @@ export default function OverlayComposition({ snapshot, preview = false }) {
   const live = graphic => graphic?.expiresAt && new Date(graphic.expiresAt).getTime() <= now ? null : graphic;
   const graphics = { ...snapshot?.graphics, main: live(snapshot?.graphics?.main), temporary: live(snapshot?.graphics?.temporary), lowerThird: live(snapshot?.graphics?.lowerThird) };
   const colors = snapshot?.tournament?.colors || {};
+  // The tracker sits where a full plate starts, so the score strip keeps the total while one is on air.
+  const shootout = !general && graphics.scoreboardVisible && !graphics.main ? shootoutOf(match) : null;
   const advertising = sponsorPlayback(snapshot?.sponsorDeck, now);
-  const adOutput = advertising.active && (advertising.item.kind === 'video' ? <MediaComposition layers={{ ad: advertising.layer }} now={now} preview={preview} /> : <div className="tv-ad-logo" style={{ '--ad-bg': advertising.item.backgroundColor, '--ad-text': advertising.item.textColor }}><img src={advertising.item.secureUrl} alt="" /><div><strong>{advertising.item.name}</strong>{advertising.item.headline && <span>{advertising.item.headline}</span>}</div></div>);
+  const adOutput = advertising.active && (advertising.item.kind === 'logo' ? <SponsorStrip brand={advertising.item} elapsed={(now - new Date(advertising.layer.activatedAt).getTime()) / 1000} duration={advertising.item.duration} /> : <MediaComposition layers={{ ad: advertising.layer }} now={now} preview={preview} />);
   if (!match && !general)
     return (
       <div className={`tv-overlay-root ${preview ? "tv-overlay-preview" : ""}`}>
@@ -109,9 +128,10 @@ export default function OverlayComposition({ snapshot, preview = false }) {
               {match.clock.addedTime > 0 && <em>+{match.clock.addedTime}</em>}
             </span>
           )}
-          {penalties(match) && <span className="tv-penalties"><small>Penales</small><b>{penalties(match).join('-')}</b></span>}
+          {penalties(match) && !shootout && <span className="tv-penalties"><small>Penales</small><b>{penalties(match).join('-')}</b></span>}
         </div>
       )}
+      {shootout && <Shootout match={match} shootout={shootout} />}
       {!general && graphics.clockVisible && !graphics.scoreboardVisible && (
         <div className="tv-standalone-clock">
           {clockText(match.clock, now)} · {match.clock.period}
@@ -210,51 +230,14 @@ function SponsorRibbon({ sponsors, now }) {
   let cursor = Math.floor(now / 1000) % total;
   let sponsor = active[0];
   for (const item of active) {
-    cursor -= Math.max(3, Number(item.durationSeconds) || 10);
-    if (cursor < 0) {
+    const duration = Math.max(3, Number(item.durationSeconds) || 10);
+    if (cursor < duration) {
       sponsor = item;
       break;
     }
+    cursor -= duration;
   }
-  return (
-    <section
-      key={sponsor.id}
-      className="tv-sponsor-ribbon"
-      style={{
-        "--sponsor-bg": sponsor.backgroundColor || "#101720",
-        "--sponsor-text": sponsor.textColor || "#ffffff",
-        "--sponsor-accent": sponsor.accentColor || "#e0b84d",
-      }}
-    >
-      <div className="tv-sponsor-logo">
-        {sponsor.logo?.secureUrl ? (
-          <img src={sponsor.logo.secureUrl} alt="" />
-        ) : (
-          <b>{sponsor.name.slice(0, 2).toUpperCase()}</b>
-        )}
-      </div>
-      <div className="tv-sponsor-copy">
-        <span>{sponsor.category || "AUSPICIANTE OFICIAL"}</span>
-        <strong>{sponsor.name}</strong>
-        {sponsor.headline && <b>{sponsor.headline}</b>}
-        {sponsor.description && <p>{sponsor.description}</p>}
-      </div>
-      <div className="tv-sponsor-details">
-        {[
-          ["DIRECCIÓN", sponsor.location],
-          ["TELÉFONO", sponsor.phone],
-          ["WEB / EMAIL", sponsor.url?.replace(/^https?:\/\//, "")],
-        ]
-          .filter(([, value]) => value)
-          .map(([label, value]) => (
-            <div className="tv-sponsor-detail" key={label}>
-              <span>{label}</span>
-              <b>{value}</b>
-            </div>
-          ))}
-      </div>
-    </section>
-  );
+  return <SponsorStrip brand={{ ...sponsor, secureUrl: sponsor.logo?.secureUrl }} elapsed={cursor} duration={Math.max(3, Number(sponsor.durationSeconds) || 10)} />;
 }
 
 function RenderGraphic(props) {
@@ -348,6 +331,7 @@ export const winnerOf = match => {
 function MatchScoreCard({ match, tournament, type }) {
   const [stage, detail] = scoreStages[type];
   const shootout = type === 'descanso' ? null : penalties(match);
+  const kicks = shootout && shootoutOf(match);
   const teamName = (team, fallback) => team?.shortName || team?.name || fallback;
   const winner = type === 'resultado_final' ? winnerOf(match) : undefined;
   const plate = (team, fallback, color, side) => (
@@ -377,7 +361,10 @@ function MatchScoreCard({ match, tournament, type }) {
           <strong>{match.score.home}</strong>
           <div className="tv-match-showcase-divider"><i>-</i></div>
           <strong>{match.score.away}</strong>
-          <span>{shootout ? `Penales ${shootout.join('-')}` : detail || match.clock?.period}</span>
+          <span className={kicks ? 'tv-with-kicks' : undefined}>
+            <b>{shootout ? `Penales ${shootout.join('-')}` : detail || match.clock?.period}</b>
+            {kicks && <><Kicks className="tv-kicks" team={kicks.home} /><Kicks className="tv-kicks" team={kicks.away} /></>}
+          </span>
         </div>
         {plate(match.awayTeam, 'VIS', awayColor(match), 'away')}
       </div>
@@ -426,7 +413,8 @@ function Graphic({ graphic, match, tournament, kind }) {
   const title = graphic.data?.playerName || graphic.data?.name || graphic.data?.message || graphic.data?.teamName || team?.shortName || team?.name;
   const teamName = team?.shortName || team?.name || graphic.data?.teamName;
   const side = !full && graphicSide(graphic, match);
-  const signal = full ? null : { gol: 'score', penal: 'penalties', yellow_card: 'card', red_card: 'card', var: 'var' }[graphic.type];
+  // A penalty missed during the match has no shootout total to show.
+  const signal = full ? null : { gol: 'score', penal: 'penalties', penalty_missed: penalties(match) && 'penalties', yellow_card: 'card', red_card: 'card', var: 'var' }[graphic.type];
   const starters = (lineupItems || []).filter(item => item.starter);
   const bench = (lineupItems || []).filter(item => !item.starter && item.player);
   const playerName = item => item.player?.sportsName || item.player?.fullName;
@@ -441,7 +429,7 @@ function Graphic({ graphic, match, tournament, kind }) {
       {signal === 'card' && <i className="tv-signal-card" aria-hidden="true" />}
       {signal === 'var' && <b className="tv-signal-var" aria-hidden="true">VAR</b>}
       {signal === 'score' && <span className="tv-signal-score" data-scored={side || undefined}><b>{match.score.home}</b><i>-</i><b>{match.score.away}</b></span>}
-      {signal === 'penalties' && <span className="tv-signal-score" data-scored={side || undefined}><b>{match.score.penaltiesHome || 0}</b><i>-</i><b>{match.score.penaltiesAway || 0}</b></span>}
+      {signal === 'penalties' && <span className="tv-signal-score" data-scored={(graphic.type === 'penal' && side) || undefined}><b>{match.score.penaltiesHome || 0}</b><i>-</i><b>{match.score.penaltiesAway || 0}</b></span>}
       <span className="tv-graphic-kicker">{full || title ? label : tournament?.name || 'EN VIVO'}</span>
       {full && !lineup && (
         <>

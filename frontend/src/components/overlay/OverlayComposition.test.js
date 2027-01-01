@@ -75,7 +75,7 @@ test('la salida sin partido o sin auspiciantes no emite instrucciones del panel'
   expect(container).not.toHaveTextContent('Esperando partido activo');
   rerender(<OverlayComposition snapshot={{ ...previewSnapshot, sponsors: [], graphics: { sponsorBugVisible: true } }} />);
   expect(container).not.toHaveTextContent('Configura auspiciantes');
-  expect(container.querySelector('.tv-sponsor-ribbon')).toBeNull();
+  expect(container.querySelector('.tv-ad-logo')).toBeNull();
 });
 
 test.each(['presentacion', 'descanso', 'resultado_final', 'estadisticas', 'alineacion_local'])('la placa %s muestra los datos del partido', (type) => {
@@ -137,4 +137,77 @@ test('solo los gráficos con duración preparan su salida animada', () => {
   unmount();
   const fixed = render(<OverlayComposition snapshot={{ ...football, graphics: { temporary } }} />);
   expect(fixed.container.querySelector('.tv-graphic')).not.toHaveClass('tv-exits');
+});
+const marks = element => [...element.querySelectorAll('i')].map(item => item.dataset.kick);
+const penalties = (kicksHome, kicksAway, extra) => ({ ...football.match, clock: { ...football.match.clock, period: 'Penales' }, score: { home: 1, away: 1, kicksHome, kicksAway, penaltiesHome: kicksHome.split('1').length - 1, penaltiesAway: kicksAway.split('1').length - 1, ...extra } });
+test('la tanda muestra cuántos penales van cobrados, cuáles entraron y cuáles se fallaron', () => {
+  const { container, rerender } = render(<OverlayComposition snapshot={{ ...football, match: penalties('', '') }} />);
+  expect(screen.getByRole('img', { name: 'Penales. Deportivo del Norte: 0 de 0. Atlético del Valle: 0 de 0' })).toBeInTheDocument();
+  rerender(<OverlayComposition snapshot={{ ...football, match: penalties('1101', '100') }} />);
+  expect(screen.getByRole('img', { name: 'Penales. Deportivo del Norte: 3 de 4. Atlético del Valle: 1 de 3' })).toBeInTheDocument();
+  const [home, away] = container.querySelectorAll('.tv-shootout .tv-kicks');
+  expect(marks(home)).toEqual(['scored', 'scored', 'missed', 'scored', 'pending']);
+  expect(marks(away)).toEqual(['scored', 'missed', 'missed', 'pending', 'pending']);
+  // El total ya está en la tanda: el marcador no lo repite.
+  expect(container.querySelector('.tv-penalties')).toBeNull();
+});
+test('la tanda no invade una placa ni aparece sin marcador, y el resultado conserva los cobros', () => {
+  const match = penalties('11011', '1010');
+  const { container, rerender } = render(<OverlayComposition snapshot={{ ...football, match, graphics: { ...football.graphics, main: { type: 'alineacion_local' } } }} />);
+  expect(container.querySelector('.tv-shootout')).toBeNull();
+  expect(container.querySelector('.tv-penalties')).toHaveTextContent('Penales4-2');
+  rerender(<OverlayComposition snapshot={{ ...football, match, graphics: {} }} />);
+  expect(container.querySelector('.tv-shootout')).toBeNull();
+  rerender(<OverlayComposition snapshot={{ ...football, match, graphics: { main: { type: 'resultado_final' } } }} />);
+  expect(container).toHaveTextContent('Penales 4-2');
+  expect([...container.querySelectorAll('.tv-match-showcase-score .tv-kicks')].map(marks)).toEqual([['scored', 'scored', 'missed', 'scored', 'scored'], ['scored', 'missed', 'scored', 'missed', 'pending']]);
+});
+test('un penal fallado muestra el total solo si pertenece a la tanda', () => {
+  const temporary = { type: 'penalty_missed', data: { side: 'away', playerName: 'R. Molina' } };
+  const { container, rerender } = render(<OverlayComposition snapshot={{ ...football, match: penalties('11', '10'), graphics: { temporary } }} />);
+  expect(container).toHaveTextContent('PENAL FALLADO');
+  expect(container.querySelector('.tv-signal-score')).toHaveTextContent('2-1');
+  expect(container.querySelector('.tv-signal-score')).not.toHaveAttribute('data-scored');
+  rerender(<OverlayComposition snapshot={{ ...football, graphics: { temporary } }} />);
+  expect(container).toHaveTextContent('PENAL FALLADO');
+  expect(container.querySelector('.tv-signal-score')).toBeNull();
+});
+
+const brand = { id: 'a', name: 'Ferretería', kind: 'logo', secureUrl: '/logo.png', category: 'Auspiciante oficial', headline: 'Todo para tu obra', description: 'Entrega el mismo día', location: 'Av. Atahualpa 10-20', phone: '06 295 0000', url: 'https://www.ferreteria.ec/' };
+const rotating = (item, ago = 0) => ({ ...football, sponsorDeck: { logos: { id: 'logos', startedAt: new Date(Date.now() - ago * 1000).toISOString(), duration: item.duration, items: [item] } } });
+test('la franja del auspiciante muestra su información completa y a la mitad cambia al mensaje', () => {
+  const { container, rerender } = render(<OverlayComposition snapshot={rotating({ ...brand, duration: 10 })} />);
+  const strip = () => container.querySelector('.tv-ad-logo');
+  for (const text of ['Auspiciante oficial', 'Ferretería', 'Todo para tu obra', 'Av. Atahualpa 10-20', '06 295 0000', 'ferreteria.ec']) expect(strip()).toHaveTextContent(text);
+  expect(strip()).not.toHaveTextContent('https://');
+  expect(strip()).not.toHaveTextContent('Entrega el mismo día');
+  rerender(<OverlayComposition snapshot={rotating({ ...brand, duration: 10 }, 6)} />);
+  for (const text of ['Ferretería', 'Entrega el mismo día', '06 295 0000']) expect(strip()).toHaveTextContent(text);
+  expect(strip()).not.toHaveTextContent('Todo para tu obra');
+  // Con pocos segundos no alcanza a leerse un segundo texto.
+  rerender(<OverlayComposition snapshot={rotating({ ...brand, duration: 5 }, 4)} />);
+  expect(strip()).toHaveTextContent('Todo para tu obra');
+});
+test('una marca sin datos muestra su logo y su nombre, y una secuencia antigua sigue funcionando', () => {
+  const { container } = render(<OverlayComposition snapshot={rotating({ name: 'Marca', kind: 'logo', secureUrl: '/logo.png', duration: 10 })} />);
+  expect(container.querySelector('.tv-ad-mark img')).toHaveAttribute('src', '/logo.png');
+  expect(container.querySelector('.tv-ad-logo')).toHaveTextContent('Marca');
+  expect(container.querySelector('.tv-ad-contact')).toBeNull();
+});
+test('un evento general usa la misma franja, con las iniciales si la marca no tiene logo', () => {
+  const { container } = render(<OverlayComposition snapshot={{ mode: 'general', tournament: {}, sponsors: [{ ...brand, headline: '', durationSeconds: 10 }], graphics: { sponsorBugVisible: true } }} />);
+  expect(container.querySelector('.tv-ad-mark')).toHaveTextContent('FE');
+  expect(container.querySelector('.tv-ad-logo')).toHaveTextContent('Entrega el mismo día');
+});
+test('la animación de una marca se reproduce en silencio y a pantalla completa cuando es para eso', () => {
+  jest.spyOn(window.HTMLMediaElement.prototype, 'play').mockResolvedValue();
+  jest.spyOn(window.HTMLMediaElement.prototype, 'pause').mockImplementation(() => {});
+  const ads = full => ({ ...football, sponsorDeck: { ads: { id: 'ads', startedAt: new Date().toISOString(), duration: 6, items: [{ id: `m-${full}`, name: 'Marca', kind: 'motion', secureUrl: '/motion.webm', duration: 6, muted: true, full }] } } });
+  const { container, rerender, unmount } = render(<OverlayComposition snapshot={ads(true)} />);
+  expect(container.querySelector('.tv-media-layer video').muted).toBe(true);
+  expect(container.querySelector('.tv-media-layer')).toHaveStyle({ left: '0px', top: '0px', width: '1920px', height: '1080px' });
+  rerender(<OverlayComposition snapshot={ads(false)} />);
+  expect(container.querySelector('.tv-media-layer')).toHaveStyle({ left: '96px', top: '864px', width: '1728px', height: '152px' });
+  unmount();
+  jest.restoreAllMocks();
 });

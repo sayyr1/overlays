@@ -68,8 +68,9 @@ Son toques contados sobre las pantallas, no tiempos medidos.
 
 - **Gráficos:** el primer toque prepara; solo "Emitir" los saca al aire.
 - **Gol:** pide confirmación y muestra el marcador resultante.
+- **Penal:** en período Penales, las teclas de gol pasan a ser de penal, porque un gol cambiaría el marcador del partido. La hoja dice qué cobro es y cómo va la tanda; "Anotó" o "Falló" lo registra. Si el marcador está oculto, la zona Partido avisa que la tanda no se ve. En el control remoto se confirma con un segundo toque, igual que el gol.
 - **Reloj, logos y silenciar:** un toque, porque se revierten con otro.
-- **Tanda y anuncios:** un toque; salen al aire de inmediato. La misma tecla los detiene y devuelve los logos si estaban rotando.
+- **Tanda, anuncios y animaciones:** un toque; salen al aire de inmediato. La misma tecla los detiene y devuelve los logos si estaban rotando.
 - **Cambiar partido:** elegir y activar son dos pasos. Antes de activar se dice qué se quita del aire.
 - **Limpiar:** mantener pulsado.
 - **Rojo:** aparece cuando el servidor acepta el cambio, no al tocar. "Overlay confirmado" sigue indicando que OBS lo recibió.
@@ -123,7 +124,7 @@ Las teclas se agrupan con los mismos nombres y orden que la navegación: Partido
 
 ## Resultado
 
-Las cuatro fases están hechas. No cambiaron la API, el puente, las URL de OBS ni los gráficos `tv-*`. Las [zonas](#teclas-por-zona) y el [cambio de partido](#cambiar-de-partido) se añadieron el 29 de diciembre de 2026, sin desplegar.
+Las cuatro fases están hechas. No cambiaron la API, el puente, las URL de OBS ni los gráficos `tv-*`. Las [zonas](#teclas-por-zona) y el [cambio de partido](#cambiar-de-partido) se añadieron el 29 de diciembre de 2026; los penales y las animaciones de auspiciantes, el 31, sin desplegar.
 
 La computadora usa la misma consola desde 1000 × 501 px:
 
@@ -134,8 +135,8 @@ La computadora usa la misma consola desde 1000 × 501 px:
 
 Diferencias con el diseño:
 
-- **Publicidad** separa Videos y Logos, porque una misma marca puede tener ambas piezas.
-- **Correcciones** de marcador y tarjetas quedan detrás de "Corregir datos", para evitar roces.
+- **Publicidad** separa Videos, Animaciones y Logos, porque una misma marca puede tener varias piezas. Animaciones aparece solo si hay alguna.
+- **Correcciones** de marcador, tarjetas y penales quedan detrás de "Corregir datos", para evitar roces. Cambiar un cobro o quitar el último no emite ningún gráfico.
 - **Ajustar el reloj** lo pausa en el servidor. La consola lo inicia otra vez si estaba corriendo; son dos órdenes y puede perderse hasta un segundo.
 - **La previa omite la publicidad** para que el gráfico se vea, y avisa si la pauta lo va a tapar.
 - **Tipografía** del sistema, sin descargar fuentes.
@@ -143,7 +144,7 @@ Diferencias con el diseño:
 
 Comprobado en Chrome con una API simulada: 390 × 844, 390 × 664, 360 × 640, 320 × 568, 844 × 390, 667 × 331, 820 × 1180, 1000 × 501, 1024 × 768, 1366 × 650, 1366 × 768, 1440 × 850 y 1920 × 950. En pantallas de menos de unos 660 px de alto, o con un aviso abierto, la última fila de teclas puede requerir un desplazamiento corto. En la computadora ocurre con ventanas de unos 500 px de alto.
 
-El cambio de partido se comprobó además con el backend real, una base temporal, datos ficticios y un puente simulado, observando la salida durante el cambio y con dos paneles abiertos.
+El cambio de partido se comprobó además con el backend real, una base temporal, datos ficticios y un puente simulado, observando la salida durante el cambio y con dos paneles abiertos. Los penales y las animaciones, a 390 × 844, 360 × 740, 320 × 568, 844 × 390 y 1440 × 900, con las rutas reales del backend sobre datos en memoria y observando la salida.
 
 **Pendiente:** teléfono real, OBS, puente, producción y miniaturas de videos reales de Cloudinary.
 
@@ -152,7 +153,7 @@ El cambio de partido se comprobó además con el backend real, una base temporal
 - A 390 × 844 y 844 × 390, las teclas de Vivo y "Emitir" se ven sin desplazarse.
 - A 320 y 360 px de ancho no hay desborde horizontal.
 - Preparar un gráfico no aumenta `revision`; emitirlo, sí.
-- Un doble toque en "Sumar gol" suma un solo gol.
+- Un doble toque en "Sumar gol" o "Anotó" cuenta una sola vez.
 - Sin conexión no sale ninguna orden, y al reconectar tampoco se reenvía.
 - Texto de 12 px o más y controles de 44 px o más.
 - Al cambiar de partido, la salida nunca muestra un gráfico del anterior con los datos del nuevo.

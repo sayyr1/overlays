@@ -16,11 +16,47 @@
 .sponsor-deck-brand h3 { margin:0 0 6px; font-size:16px; overflow-wrap:anywhere; }
 .sponsor-deck-brand small { color:#acc0d2; }
 .sponsor-deck-brand > div:last-child { display:grid; grid-template-columns:1fr 1fr; gap:8px; }
-.tv-ad-logo { position:absolute; left:96px; bottom:64px; width:1728px; height:152px; z-index:60; display:flex; align-items:center; justify-content:center; gap:40px; padding:16px 48px; background:var(--ad-bg,#101720); color:var(--ad-text,#fff); border-top:3px solid var(--accent-tv,#e6bb51); box-shadow:0 8px 28px #0005; }
-.tv-ad-logo img { width:260px; height:116px; object-fit:contain; }
-.tv-ad-logo > div { min-width:0; max-width:1200px; }
-.tv-ad-logo strong { display:block; font-size:36px; font-weight:750; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
-.tv-ad-logo span { display:block; font-size:23px; margin-top:8px; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+/* Sponsor strip, inside the title-safe margins and above every graphic. The resting state is
+   complete without its animations: the operator preview and reduced motion remove them. */
+.tv-overlay-root > .tv-ad-logo { z-index:60; }
+.tv-ad-logo { position:absolute; left:96px; bottom:64px; width:1728px; height:152px; display:flex; align-items:center; justify-content:center; gap:40px; padding:0 48px; border-top:4px solid var(--ad-accent); background:var(--ad-bg); color:var(--ad-text); box-shadow:0 8px 28px #0005; overflow:hidden; transition:background-color 500ms,border-color 500ms; }
+.tv-ad-mark { flex:none; display:grid; grid-template:100%/100%; place-items:center; width:260px; height:116px; }
+.tv-ad-mark img { width:100%; height:100%; object-fit:contain; }
+.tv-ad-mark b { font-size:72px; font-weight:750; line-height:1; }
+.tv-ad-copy { min-width:0; }
+.tv-ad-with-contact .tv-ad-copy { flex:1; }
+.tv-ad-copy > * { display:-webkit-box; -webkit-box-orient:vertical; -webkit-line-clamp:1; overflow:hidden; overflow-wrap:anywhere; }
+.tv-ad-kicker { color:var(--ad-accent); font-size:24px; font-weight:700; line-height:1.2; }
+.tv-ad-copy strong { font-size:44px; font-weight:750; line-height:1.15; }
+.tv-ad-copy strong[data-long] { font-size:32px; -webkit-line-clamp:2; }
+.tv-ad-copy > b { font-size:28px; font-weight:400; line-height:1.25; }
+.tv-ad-copy > b[data-long] { font-size:23px; -webkit-line-clamp:2; }
+.tv-ad-copy strong[data-long] + b { -webkit-line-clamp:1; }
+.tv-ad-copy > p { margin-top:4px; font-size:30px; line-height:1.2; -webkit-line-clamp:3; }
+.tv-ad-copy > p[data-long] { font-size:23px; -webkit-line-clamp:4; }
+.tv-ad-contact { flex:none; align-self:stretch; display:grid; align-content:center; gap:8px; max-width:520px; margin:10px 0; padding:0 0 0 32px; border-left:3px solid var(--ad-accent); list-style:none; }
+.tv-ad-contact li { display:flex; align-items:center; gap:14px; font-size:24px; font-weight:600; line-height:1.2; }
+.tv-ad-contact svg { flex:none; width:26px; height:26px; fill:var(--ad-accent); }
+.tv-ad-contact span { display:-webkit-box; -webkit-box-orient:vertical; -webkit-line-clamp:1; overflow:hidden; overflow-wrap:anywhere; }
+.tv-ad-contact li:first-child span,.tv-ad-dense span { -webkit-line-clamp:2; }
+.tv-ad-dense { gap:4px; }
+.tv-ad-dense li { font-size:20px; line-height:1.1; }
+/* The strip rises from the edge and its content follows. A new brand repeats only the content;
+   afterwards the logo turns and a light crosses now and then. Keyframes shared with football. */
+.tv-ad-logo { animation:tv-ad-in 680ms cubic-bezier(.16,.9,.22,1) both; }
+.tv-ad-logo::after { content:''; position:absolute; inset:0; background:linear-gradient(105deg,#fff0 44%,#ffffff33 50%,#fff0 56%); transform:translateX(-110%); animation:football-sheen 9s ease-in-out 1.6s infinite; }
+.tv-ad-mark { animation:football-mark-spin 800ms cubic-bezier(.16,.9,.22,1) 220ms both; }
+.tv-ad-mark img { animation:football-mark-turn 8s ease-in-out 1s infinite; }
+.tv-ad-copy > * { animation:football-rise 460ms cubic-bezier(.2,.7,.2,1) 320ms both; }
+.tv-ad-copy > :nth-child(2) { animation-delay:400ms; }
+.tv-ad-copy > :nth-child(3) { animation-delay:480ms; }
+.tv-ad-contact { animation:football-fade 460ms ease-out 480ms both; }
+.tv-ad-contact li { animation:tv-ad-contact-in 460ms cubic-bezier(.2,.7,.2,1) 480ms both; }
+.tv-ad-contact li:nth-child(2) { animation-delay:560ms; }
+.tv-ad-contact li:nth-child(3) { animation-delay:640ms; }
+@keyframes tv-ad-in { from { transform:translateY(calc(100% + 64px)); } 72% { transform:translateY(-2%); } to { transform:none; } }
+@keyframes tv-ad-contact-in { from { opacity:0; transform:translateX(36px); } to { opacity:1; transform:none; } }
+@media(prefers-reduced-motion:reduce) { .tv-ad-logo::after { animation:none; } }
 .tv-ad-active > .tv-graphic:not(.tv-graphic-full),.tv-ad-active > .tv-broadcast-lower,.tv-ad-active > .tv-broadcast-notice { visibility:hidden; }
 @media(max-width:760px) { .sponsor-deck { padding:16px; } .sponsor-deck header { flex-direction:column; } .sponsor-deck header button { width:100%; } .sponsor-deck-actions,.sponsor-deck-grid { grid-template-columns:minmax(0,1fr); } .sponsor-deck-brand > div:last-child { grid-template-columns:minmax(0,1fr); } }
 .live-monitor-column { min-width:0; display:flex; flex-direction:column; gap:16px; align-self:start; position:sticky; top:16px; }

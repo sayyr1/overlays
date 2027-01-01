@@ -20,11 +20,11 @@ router.post('/tournaments/:id/sponsors/control', route(async (req, res) => {
   if (!validId(req.params.id)) throw invalidMedia('Evento no válido.');
   if (!await Tournament.exists({ _id: req.params.id })) return res.status(404).json({ message: 'Evento no encontrado.' });
   const input = req.body || {};
-  const manual = ['manual_logo', 'manual_video'].includes(input.action);
+  const manual = ['manual_logo', 'manual_motion', 'manual_video'].includes(input.action);
   if (manual && !validId(input.sponsorId)) throw invalidMedia('Selecciona una marca válida.');
   const sponsors = input.action === 'stop' ? [] : await tournamentSponsors(req.params.id, true);
   const chosen = manual ? sponsors.filter(s => String(s._id) === input.sponsorId) : sponsors;
-  const kind = ['ads', 'manual_video'].includes(input.action) ? 'video' : 'logo';
+  const kind = { ads: 'video', manual_video: 'video', manual_motion: 'motion' }[input.action] || 'logo';
   const items = (await Promise.all(chosen.map(s => sponsorPiece(s, kind)))).filter(Boolean);
   const previous = await OverlayState.findOne({ tournament: req.params.id }).lean();
   const changes = sponsorDeckChanges(previous?.sponsorDeck, input, items);

@@ -42,7 +42,7 @@ const requireText = (value, label) => { if (!String(value || '').trim()) throw n
 const cookie = (res, token) => res.cookie('sports_session', token, sportsCookieOptions);
 const adminView = admin => ({ id: admin._id, name: admin.name, email: admin.email });
 const asyncRoute = handler => (req, res, next) => Promise.resolve(handler(req, res, next)).catch(next);
-const remoteActions = new Set(['goal_home', 'goal_away', 'score_manual', 'score_adjust', 'clock_start', 'clock_pause', 'clock_add', 'period', 'added_time', 'stats', 'discipline', 'graphic', 'hide_graphic', 'clear_graphics', 'hide_all', 'scoreboard', 'layer', 'preset', 'yellow_card', 'red_card', 'var', 'injury', 'penalty_missed']);
+const remoteActions = new Set(['goal_home', 'goal_away', 'penalty_home', 'penalty_away', 'penalty_correct', 'score_manual', 'score_adjust', 'clock_start', 'clock_pause', 'clock_add', 'period', 'added_time', 'stats', 'discipline', 'graphic', 'hide_graphic', 'clear_graphics', 'hide_all', 'scoreboard', 'layer', 'preset', 'yellow_card', 'red_card', 'var', 'injury', 'penalty_missed']);
 
 router.post('/auth/login', asyncRoute(async (req, res) => {
   const email = String(req.body?.email || '').trim().toLowerCase();

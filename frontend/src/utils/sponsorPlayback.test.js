@@ -15,3 +15,9 @@ test('logos resume their paused position when the last video completes', () => {
   expect(sponsorPlayback(deck, 50000).layer.config.muted).toBe(true);
   expect(sponsorPlayback({}, 100).active).toBe(false);
 });
+test('an animation plays once and silent, full screen only when it was drawn for it', () => {
+  const ads = full => ({ ads: { id: 'ads', startedAt, duration: 6, items: [{ kind: 'motion', name: 'A', duration: 6, muted: true, full }] } });
+  expect(sponsorPlayback(ads(true), 1000).layer).toMatchObject({ kind: 'video', config: { x: 0, y: 0, width: 1920, height: 1080, muted: true, loop: false } });
+  expect(sponsorPlayback(ads(false), 1000).layer.config).toMatchObject({ x: 96, y: 864, width: 1728, height: 152 });
+  expect(sponsorPlayback(ads(true), 6000).active).toBe(false);
+});

@@ -15,6 +15,8 @@ import ReplayBranding from './components/overlay/ReplayBranding';
 import { uploadEventLogo } from './components/overlay/EventLogoField';
 import { clockSeconds as seconds, clockText } from './utils/matchClock';
 import { freeMediaSlot } from './utils/previewSnapshot';
+import { inShootout, shootoutOf } from './utils/shootout';
+import Kicks from './components/overlay/Kicks';
 import pollWhileVisible from './utils/pollWhileVisible';
 import OverlayComposition from "./components/overlay/OverlayComposition";
 import ResponsivePreview from './components/overlay/ResponsivePreview';
@@ -219,14 +221,19 @@ function RemoteControl() {
   const score = match?.score || { home: 0, away: 0 };
   const changeScore = (side, delta) =>
     send("score_adjust", { side, delta });
-  const goal = (side, team) => {
-    if (pendingGoal !== side) {
-      setPendingGoal(side);
+  const penalties = inShootout(match);
+  const shootout = shootoutOf(match);
+  // Goals and kicks go on air: the first tap arms the key and the second one sends it.
+  const goal = (side, team, result) => {
+    const id = `${side}${result === undefined ? '' : `-${result}`}`;
+    if (pendingGoal !== id) {
+      setPendingGoal(id);
       return;
     }
     setPendingGoal(null);
-    send(side === "home" ? "goal_home" : "goal_away", {
+    send(`${penalties ? 'penalty' : 'goal'}_${side}`, {
       teamName: team?.shortName || team?.name,
+      scored: result,
     });
   };
   if (error && !snapshot)
@@ -245,7 +252,7 @@ function RemoteControl() {
       <section className="remote-match-card">
         <span>{match?.clock?.period || "Sin partido activo"}</span>
         <strong>{match ? clockText(match.clock, now) : "--:--"}</strong>
-        <p>{match ? `${match.homeTeam?.shortName || match.homeTeam?.name} vs ${match.awayTeam?.shortName || match.awayTeam?.name}` : "Activa un partido desde la consola principal"}</p>
+        <p>{match ? `${match.homeTeam?.shortName || match.homeTeam?.name} ${penalties ? `${score.home || 0} - ${score.away || 0}` : 'vs'} ${match.awayTeam?.shortName || match.awayTeam?.name}` : "Activa un partido desde la consola principal"}</p>
       </section>
       {match && <>
         {activePanel === "score" && <>
@@ -253,9 +260,16 @@ function RemoteControl() {
           {[["home", match.homeTeam], ["away", match.awayTeam]].map(([side, team]) => (
             <article key={side}>
               <span>{team?.shortName || team?.name}</span>
-              <b>{score[side] || 0}</b>
-              <div><button disabled={busy} onClick={() => changeScore(side, -1)}>−</button><button disabled={busy} onClick={() => changeScore(side, 1)}>+</button></div>
-              <button className={`remote-goal ${pendingGoal === side ? "remote-goal-confirm" : ""}`} disabled={busy} onClick={() => goal(side, team)}>{pendingGoal === side ? "Confirmar gol" : "Gol"}</button>
+              {penalties ? <>
+                <b>{shootout ? shootout[side].scored : 0}</b>
+                {shootout && <Kicks className="c-kicks" team={shootout[side]} />}
+                <div>{[[true, 'Anotó'], [false, 'Falló']].map(([result, label]) => <button key={label} className={`remote-goal ${pendingGoal === `${side}-${result}` ? "remote-goal-confirm" : ""}`} disabled={busy} onClick={() => goal(side, team, result)}>{pendingGoal === `${side}-${result}` ? "Confirmar" : label}</button>)}</div>
+                <button disabled={busy || !shootout?.[side].taken} onClick={() => send("penalty_correct", { side, delta: -1 })}>Quitar último</button>
+              </> : <>
+                <b>{score[side] || 0}</b>
+                <div><button disabled={busy} onClick={() => changeScore(side, -1)}>−</button><button disabled={busy} onClick={() => changeScore(side, 1)}>+</button></div>
+                <button className={`remote-goal ${pendingGoal === side ? "remote-goal-confirm" : ""}`} disabled={busy} onClick={() => goal(side, team)}>{pendingGoal === side ? "Confirmar gol" : "Gol"}</button>
+              </>}
             </article>
           ))}
         </section>
@@ -642,6 +656,7 @@ function Dashboard({ admin, setAdmin }) {
           side === "home"
             ? activeMatch.homeTeam?.shortName
             : activeMatch.awayTeam?.shortName,
+        scored: data.scored,
         duration,
         data,
       });
@@ -792,11 +807,12 @@ function Dashboard({ admin, setAdmin }) {
     const handler = (e) => {
       if (general || tab !== 'live') return;
       if (picker || isInput(e.target)) return;
+      const goalType = inShootout(snapshot?.match) ? 'penal' : 'gol';
       const map = {
         " ": () =>
           control(snapshot?.match?.clock?.running ? "clock_pause" : "clock_start"),
-        h: () => setPicker({ type: "gol", label: "Gol local", team: activeMatch?.homeTeam?._id }),
-        v: () => setPicker({ type: "gol", label: "Gol visitante", team: activeMatch?.awayTeam?._id }),
+        h: () => setPicker({ type: goalType, label: "Gol local", team: activeMatch?.homeTeam?._id }),
+        v: () => setPicker({ type: goalType, label: "Gol visitante", team: activeMatch?.awayTeam?._id }),
         t: () => takeCue(),
         m: () => control("scoreboard", { visible: !graphics.scoreboardVisible }),
         Escape: () => control("hide_graphic"),

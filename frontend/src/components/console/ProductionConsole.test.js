@@ -236,3 +236,53 @@ test('Deshacer dice qué va a deshacer con palabras del operador', async () => {
   football({ events: [{ _id: '2', type: 'clock_start', reversible: false }, { _id: '1', type: 'gol', reversible: true, team: teams.oto }] });
   await waitFor(() => expect(key('Deshacer Gol de Otavalo')).toBeEnabled());
 });
+const shootout = (score, graphics = { scoreboardVisible: true }) => ({ match: { ...match, score: { home: 1, away: 1, kicksHome: '', kicksAway: '', ...score }, clock: { ...match.clock, period: 'Penales' } }, graphics });
+test('en la tanda las teclas de gol registran penales y dicen cuántos van', async () => {
+  const { actions } = football({ deck: [...deck, ['gol', 'Gol / goleador', 'event']] }, shootout({ kicksHome: '110', kicksAway: '10' }));
+  await waitFor(() => expect(key('Penal OTA 2 de 3')).toBeEnabled());
+  expect(screen.queryByRole('button', { name: /^Gol/ })).not.toBeInTheDocument();
+  expect(zone('Partido').getByText('el penal se confirma')).toBeInTheDocument();
+  expect(key(/^Abrir partido.*Penales 2-1/)).toBeInTheDocument();
+  fireEvent.click(key('Penal IBA 1 de 2'));
+  expect(actions.pick).toHaveBeenLastCalledWith({ type: 'penal', label: 'Penal', team: 'iba' });
+  // El gol de la lista de gráficos tampoco puede cambiar el marcador durante la tanda.
+  fireEvent.click(within(screen.getByRole('navigation')).getByRole('button', { name: 'Gráficos' }));
+  fireEvent.click(key('Penal'));
+  expect(actions.pick).toHaveBeenLastCalledWith({ type: 'penal', label: 'Penal', team: undefined });
+  expect(actions.addCue).not.toHaveBeenCalled();
+});
+test('avisa que la tanda no se ve mientras el marcador está oculto', async () => {
+  football({}, shootout({}, {}));
+  await waitFor(() => expect(key('Penal OTA Sin cobros')).toBeEnabled());
+  expect(zone('Partido').getByText('marcador oculto, la tanda no se ve')).toBeInTheDocument();
+});
+test('corregir la tanda cambia un cobro o quita el último, sin emitir nada', async () => {
+  const { actions } = football({}, shootout({ kicksHome: '10', kicksAway: '' }));
+  await waitFor(() => expect(key(/^Penal OTA/)).toBeEnabled());
+  fireEvent.click(within(screen.getByRole('navigation')).getByRole('button', { name: 'Partido' }));
+  const card = name => within(screen.getByRole('region', { name }));
+  expect(card('Otavalo').getByText('1 de 2 penales')).toBeInTheDocument();
+  expect(card('Otavalo').queryByRole('button', { name: /^Cobro/ })).not.toBeInTheDocument();
+  fireEvent.click(key('Corregir datos'));
+  fireEvent.click(card('Otavalo').getByRole('button', { name: 'Cobro 2 de Otavalo: fallado. Cambiar a anotado' }));
+  await waitFor(() => expect(actions.control).toHaveBeenCalledWith('penalty_correct', { side: 'home', index: 1, scored: true }));
+  await waitFor(() => expect(key('Quitar el último penal de Otavalo')).toBeEnabled());
+  fireEvent.click(key('Quitar el último penal de Otavalo'));
+  await waitFor(() => expect(actions.control).toHaveBeenLastCalledWith('penalty_correct', { side: 'home', delta: -1 }));
+  expect(screen.queryByRole('button', { name: 'Quitar el último penal de Ibarra' })).not.toBeInTheDocument();
+});
+test('las animaciones de una marca se emiten desde su propia lista', async () => {
+  const brand = { _id: 'b', name: 'Marca', active: true, confirmed: true, logo: { secureUrl: 'l.png' } };
+  const { calls, view } = setup({ sponsors: [{ ...brand, mediaMotion: 'm' }] });
+  await waitFor(() => expect(key(/^Rotar logos/)).toBeEnabled());
+  fireEvent.click(key('Publicidad'));
+  expect(screen.getByText('10 s, solo logo y nombre')).toBeInTheDocument();
+  fireEvent.click(key('Animaciones (1)'));
+  fireEvent.click(key('Emitir animación de Marca'));
+  await waitFor(() => expect(calls).toEqual([['/tournaments/e/sponsors/control', 'POST', { action: 'manual_motion', sponsorId: 'b' }]]));
+  view.unmount();
+  setup({ sponsors: [{ ...brand, phone: '099' }] });
+  fireEvent.click(await screen.findByRole('button', { name: 'Publicidad' }));
+  expect(screen.queryByRole('button', { name: /^Animaciones/ })).not.toBeInTheDocument();
+  expect(screen.getByText('10 s')).toBeInTheDocument();
+});

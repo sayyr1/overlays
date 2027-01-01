@@ -51,10 +51,10 @@ En MongoDB Atlas crea una base de datos y permite temporalmente la IP de desarro
 2. Crea un torneo. El primer resultado devuelve una URL de OBS con un token secreto; guárdala de inmediato.
 3. Crea equipos, luego jugadores, y agenda partidos.
 4. En **Control en vivo**, pulsa **Activar partido** (o **Cambiar partido**, junto al marcador). También puedes hacerlo con **Activar** en la agenda del evento. La URL de OBS no cambia, y al cambiar se retiran del aire el marcador y los gráficos del partido anterior.
-5. El panel permite controlar marcador, cronómetro, periodo, gráficos temporales e historial. `Z` deshace la última acción reversible.
+5. El panel permite controlar marcador, cronómetro, periodo, gráficos temporales e historial. `Z` deshace la última acción reversible. En período **Penales**, las teclas de gol registran cada cobro como anotado o fallado.
 6. **Regenerar y copiar URL OBS** invalida el token anterior; actualiza la fuente de OBS con la nueva URL.
 
-Atajos: `Espacio` iniciar, `H` gol local, `V` gol visitante, `M` mostrar/ocultar marcador, `Esc` ocultar gráfico temporal y `Z` deshacer. No se activan mientras se escribe en un campo.
+Atajos: `Espacio` iniciar, `H` gol o penal local, `V` gol o penal visitante, `M` mostrar/ocultar marcador, `Esc` ocultar gráfico temporal y `Z` deshacer. No se activan mientras se escribe en un campo.
 
 ### Control en vivo tipo Stream Deck
 

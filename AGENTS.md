@@ -58,11 +58,11 @@ docs/                     Guías y auditoría
 ## Funcionalidades
 
 - **Eventos:** cuatro modos, creación con el primer partido (`EventCreator`), logo, colores y borrado con confirmación.
-- **Fútbol:** marcador, reloj, períodos, tarjetas, estadísticas, alineaciones y árbitros (`MatchSheet`), escenas rápidas, cola de gráficos, historial y deshacer.
+- **Fútbol:** marcador, reloj, períodos, tanda de penales, tarjetas, estadísticas, alineaciones y árbitros (`MatchSheet`), escenas rápidas, cola de gráficos, historial y deshacer.
 - **Eventos generales:** hasta 30 gráficos guardados, incluida la cuenta regresiva.
 - **Bibliotecas:** equipos, auspiciantes, media y presets, compartidos entre eventos.
 - **Media:** 16 capas de imagen o video por evento.
-- **Publicidad:** rotación de logos, tanda de videos y emisión manual.
+- **Publicidad:** rotación de logos con los datos de cada marca, tanda de videos y emisión manual, que incluye animaciones WebM.
 - **OBS:** enlace permanente, audio de la fuente BELABOX, reducción de ambiente en anuncios, cambio de escenas y repeticiones.
 - **Control en vivo:** `ProductionConsole` muestra previa y salida, teclas configurables agrupadas por zona, el botón para cambiar de partido (`MatchPicker`) y un panel por tarea. `useWideConsole` elige la distribución: todo a la vez en computadora o una tarea por pantalla en el teléfono.
 - **Control remoto:** enlace con token, limitado a `remoteActions` en fútbol y a los gráficos guardados en eventos generales.
@@ -87,6 +87,8 @@ docs/                     Guías y auditoría
 
 **Partido:** panel y control remoto usan `runMatchControl()`. Los cambios pasan por `mutateMatch()`, que solo guarda si el dato no cambió entretanto. Cada evento registra `changes`, y deshacer revierte solo eso.
 
+**Penales:** `score.kicksHome` y `kicksAway` guardan un carácter por cobro (`1` anotado, `0` fallado) y `penaltiesHome` y `penaltiesAway` son su total. Se cambian juntos, solo con `penalty_home`, `penalty_away` y `penalty_correct`. Un partido antiguo tiene solo el total, que cuenta como cobros anotados. `utils/shootout.js` repite esa regla en el cliente.
+
 **Partido activo:** los gráficos se dibujan siempre con el partido activo. Cámbialo solo con `activateMatch()`, que antes retira de la salida lo del anterior. `deleteMatch()` borra un partido con su historial y rechaza el que se está viendo en OBS.
 
 **Orden visual:** los gráficos HTML usan `z-index` 10; la media, el que se configure (20 por defecto); la publicidad, 60.
@@ -94,10 +96,11 @@ docs/                     Guías y auditoría
 ## Motor de publicidad
 
 - `Sponsor` es la marca compartida; `assignments` define su participación por evento: confirmada, activa, orden y duración. Solo se emiten las confirmadas y activas (`tournamentSponsors(id, true)`).
-- `sponsorDeckChanges()` admite `logos`, `ads`, `manual_logo`, `manual_video` y `stop`.
-- La secuencia se guarda entera con `startedAt`. `sponsorPlayback()` calcula la pieza actual; no hay temporizador en el servidor.
+- `sponsorDeckChanges()` admite `logos`, `ads`, `manual_logo`, `manual_motion`, `manual_video` y `stop`.
+- La secuencia se guarda entera con `startedAt` y una copia de los datos de cada marca: editar la marca no cambia lo que está en aire. `sponsorPlayback()` calcula la pieza actual; no hay temporizador en el servidor.
 - La rotación de logos es continua. Una tanda o pieza manual la pausa y luego se reanuda.
-- Un logo dura de 3 a 120 s; un video, su duración real en Cloudinary. Sin duración válida no se emite.
+- `SponsorStrip` dibuja el logo con sus datos. Una animación va siempre sin sonido y, si es 16:9, ocupa todo el lienzo.
+- Un logo dura de 3 a 120 s; un video o una animación, su duración real en Cloudinary. Sin duración válida no se emite.
 - `deleteSponsor()` borra una marca y la quita de las secuencias guardadas; rechaza la que se está viendo en OBS.
 - Durante la publicidad se ocultan los rótulos y avisos; las pantallas completas siguen visibles.
 - Un video con sonido activa la reducción de ambiente mediante `audibleCommercial()`, si está habilitada.
@@ -151,7 +154,7 @@ Un fallo aquí afecta la transmisión. Lee sus tests antes de cambiarlos y ejec�
 |---|---|
 | `backend/services/overlayStateService.js` | Estado, revisiones y tokens |
 | `backend/services/database.js` | Conexión a MongoDB, límites del pool y métricas |
-| `backend/services/matchControlService.js`, `matchMutation.js`, `sportsClock.js` | Marcador, reloj y deshacer |
+| `backend/services/matchControlService.js`, `matchMutation.js`, `sportsClock.js` | Marcador, penales, reloj y deshacer |
 | `backend/services/activeMatch.js` | Cambio de partido sin mezclar datos al aire |
 | `backend/services/sponsorDeck.js`, `frontend/src/utils/sponsorPlayback.js` | Publicidad |
 | `backend/services/obsAmbient.js`, `obsBridgeRuntime.js`, `obsReplay.js`, `obsScenes.js`, `scripts/obsBridge.js` | Audio, escenas y repeticiones |

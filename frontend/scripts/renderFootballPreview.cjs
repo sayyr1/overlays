@@ -20,6 +20,10 @@ const Overlay = require('../src/components/overlay/OverlayComposition').default;
 const { previewSnapshot } = require('../src/components/overlay/previewFixture');
 const { teamCrest } = require('../src/components/overlay/TeamBadge');
 const base = { ...previewSnapshot, tournament: { ...previewSnapshot.tournament, logo: { secureUrl: teamCrest({ code: 'CDS', primaryColor: '#173c58', secondaryColor: '#e9c46a' }) } } };
+const penalties = { match: { ...base.match, status: 'finalizado', score: { home: 1, away: 1, kicksHome: '1101', kicksAway: '0110', penaltiesHome: 3, penaltiesAway: 2 }, clock: { ...base.match.clock, elapsedSeconds: 5400, period: 'Penales' } } };
+const brand = { id: 'demo', kind: 'logo', duration: 10, name: 'Sierra Sport', category: 'Auspiciante oficial', headline: 'El deporte nos une', description: 'Uniformes, balones y calzado para todo tu equipo, con entrega en 48 horas.', location: 'Calle de ejemplo 12-34', phone: '000 000 0000', url: 'https://sierrasport.example', backgroundColor: '#12263f', textColor: '#ffffff', accentColor: '#e9c46a', secureUrl: teamCrest({ code: 'SS', primaryColor: '#1f7a5a', secondaryColor: '#e9c46a' }) };
+const strip = seconds => ({ sponsorDeck: { logos: { id: 'demo', startedAt: new Date(Date.now() - seconds * 1000).toISOString(), duration: brand.duration, items: [brand] } } });
+// [title, graphics, music, other snapshot data]. Scenes with music or data can replay their entrance.
 const scenes = [
   ['Partido en juego', base.graphics],
   ['Presentación del partido', { main: { type: 'presentacion' } }, 'inicio'],
@@ -30,9 +34,13 @@ const scenes = [
   ['Gol e identificación', { ...base.graphics, temporary: { type: 'gol', data: { side: 'home', playerName: 'A. Valencia' } }, lowerThird: { type: 'narradores', data: { name: 'Equipo de transmisión' } } }],
   ['Tarjeta amarilla', { ...base.graphics, temporary: { type: 'yellow_card', data: { team: 'away', playerName: 'R. Molina' } } }],
   ['Revisión VAR', { ...base.graphics, temporary: { type: 'var', data: { message: 'Posible penal' } } }],
+  ['Tanda de penales', base.graphics, null, penalties],
+  ['Resultado final por penales', { main: { type: 'resultado_final' } }, null, penalties],
+  ['Auspiciante: titular y contacto', base.graphics, null, strip(0)],
+  ['Auspiciante: mensaje', base.graphics, null, strip(6)],
 ];
 const css = ['broadcast.css', 'sponsor-deck.css', 'football-package.css'].map(file => fs.readFileSync(path.join(root, 'src/components/overlay', file), 'utf8')).join('\n');
-const panels = scenes.map(([title, graphics, music], index) => `<article id="scene-${index}"><h2>${String(index + 1).padStart(2, '0')} / ${title}</h2><div class="review-stage"><div class="review-canvas">${renderToStaticMarkup(React.createElement(Overlay, { preview: !music, snapshot: { ...base, graphics } }))}</div></div>${music ? `<div class="review-motion"><button type="button" data-replay>Repetir entrada</button><audio controls loop preload="none" src="/media/music/${music}.ogg"></audio></div>` : ''}</article>`).join('');
+const panels = scenes.map(([title, graphics, music, data], index) => `<article id="scene-${index}"><h2>${String(index + 1).padStart(2, '0')} / ${title}</h2><div class="review-stage"><div class="review-canvas">${renderToStaticMarkup(React.createElement(Overlay, { preview: !(music || data), snapshot: { ...base, graphics, ...data } }))}</div></div>${music || data ? `<div class="review-motion"><button type="button" data-replay>Repetir entrada</button>${music ? `<audio controls loop preload="none" src="/media/music/${music}.ogg"></audio>` : ''}</div>` : ''}</article>`).join('');
 const options = scenes.map(([name], i) => `<option value="scene-${i}">${name}</option>`).join('');
 const html = `<!doctype html><html lang="es"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Overlays de fútbol · Imbabura en Vivo</title><style>${css}
 .review-motion{display:flex;flex-wrap:wrap;gap:12px;align-items:center;margin-top:12px}.review-motion button{min-height:44px;padding:8px 14px;border:1px solid #496277;border-radius:8px;background:#173149;color:#edf3fa;font:inherit}

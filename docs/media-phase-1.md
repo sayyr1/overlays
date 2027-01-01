@@ -15,9 +15,18 @@ La biblioteca y los presets son globales para el administrador y persisten en Mo
 
 ## Auspiciantes
 
-Crea o edita el auspiciante en el módulo existente. En el compositor, selecciónalo y asigna recursos de la biblioteca como LOGO, ANIMACIÓN o VIDEO. El logo que ya tenía el auspiciante se puede emitir directamente sin subirlo otra vez. Las animaciones usan WebM.
+La marca y sus datos se editan en **Auspiciantes**; su participación, en **Configurar evento → Auspiciantes del evento**. Se emite desde **Control en vivo → Publicidad**:
 
-Selecciona 5, 10, 15 segundos o Manual y pulsa el formato que deseas emitir. La capa 16 está reservada por convención para emisión directa: un nuevo auspiciante reemplaza al anterior. **HIDE SPONSOR** retira esa capa. La rotación de auspiciantes existente mantiene su control independiente.
+| Pieza | Qué ve la audiencia | Cómo sale |
+|---|---|---|
+| Logo | Franja inferior con logo, etiqueta, nombre, titular, mensaje, dirección, teléfono y web | En rotación o una sola vez |
+| Animación | WebM sin sonido. Si es 16:9 ocupa toda la pantalla; otra proporción va dentro de la franja | Una sola vez; después sigue la rotación |
+| Video | Dentro de la franja, con su audio | En tanda o una sola vez |
+
+- La franja muestra solo los datos que la marca tiene. A la mitad del tiempo, el mensaje reemplaza al titular; si la pieza dura menos de 8 s, queda el titular.
+- Los textos largos se reducen para que entren. Para leerlos en un celular conviene un titular de hasta 55 caracteres y un mensaje de hasta 120.
+- Al aire va una copia de los datos: después de editar una marca, pulsa otra vez **Rotar logos**.
+- La animación es un WebM de la biblioteca. Se elige al editar la marca, en **Usar piezas de la biblioteca de archivos**.
 
 ## OBS y transparencia
 

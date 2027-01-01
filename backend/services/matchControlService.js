@@ -13,6 +13,10 @@ const number = value => (Number.isFinite(Number(value)) ? Number(value) : 0);
 const count = value => Math.max(0, number(value));
 const sideOf = value => (['home', 'away'].includes(value) ? value : null);
 const other = side => (side === 'home' ? 'away' : 'home');
+// The shootout is stored kick by kick and its total follows. A match that only has the total starts from those goals.
+const sideName = side => (side === 'home' ? 'Home' : 'Away');
+const kicksOf = (match, side) => match.score?.[`kicks${sideName(side)}`] || '1'.repeat(count(match.score?.[`penalties${sideName(side)}`]));
+const kickPaths = (side, kicks) => ({ [`score.kicks${sideName(side)}`]: kicks, [`score.penalties${sideName(side)}`]: kicks.split('1').length - 1 });
 const clockPaths = clock => ({ 'clock.elapsedSeconds': clock.elapsedSeconds, 'clock.startedAt': clock.startedAt, 'clock.running': clock.running });
 
 const graphicOf = (type, input, now, data = input.data || {}) => {
@@ -44,11 +48,27 @@ const planAction = (action, input, now) => {
   const none = () => ({});
   if (['goal_home', 'goal_away', 'penalty_home', 'penalty_away'].includes(action)) {
     const [kind, side] = action.split('_');
-    const field = kind === 'goal' ? side : side === 'home' ? 'penaltiesHome' : 'penaltiesAway';
+    const { scored = true } = input;
+    if (typeof scored !== 'boolean') throw controlError('Resultado del penal no válido.');
+    const [graphic, type] = kind === 'goal' ? ['gol', 'gol'] : scored ? ['penal', 'penal_convertido'] : ['penalty_missed', 'penal_fallado'];
     return {
-      change: match => ({ [`score.${field}`]: count(match.score?.[field]) + 1, ...(kind === 'penalty' ? { 'clock.period': 'Penales' } : {}) }),
-      graphic: graphicOf(kind === 'goal' ? 'gol' : 'penal', input, now, { ...(input.data || {}), side, teamName: input.teamName || '' }),
-      type: kind === 'goal' ? 'gol' : 'penal_convertido',
+      change: match => kind === 'goal' ? { [`score.${side}`]: count(match.score?.[side]) + 1 } : { ...kickPaths(side, kicksOf(match, side) + (scored ? '1' : '0')), 'clock.period': 'Penales' },
+      graphic: graphicOf(graphic, input, now, { ...(input.data || {}), side, teamName: input.teamName || '' }),
+      type,
+    };
+  }
+  // Fixes one kick, or removes the last one. Nothing goes on air.
+  if (action === 'penalty_correct') {
+    const side = sideOf(input.side), { index, scored } = input, last = input.delta === -1;
+    if (!side || !(last || (Number.isInteger(index) && index >= 0 && typeof scored === 'boolean'))) throw controlError('Corrección de penales no válida.');
+    return {
+      type: 'correccion_penales',
+      change: match => {
+        const kicks = kicksOf(match, side);
+        if (last) return kickPaths(side, kicks.slice(0, -1));
+        if (index >= kicks.length) throw controlError('Ese cobro ya no está en la tanda. Revisa los penales.', 409);
+        return kickPaths(side, `${kicks.slice(0, index)}${scored ? '1' : '0'}${kicks.slice(index + 1)}`);
+      },
     };
   }
   if (action === 'score_adjust') {
@@ -156,7 +176,8 @@ export const undoChanges = (match, event) => {
   for (const { path, from, to } of event.changes) {
     if (timePaths.includes(path)) continue;
     const current = read(match, path);
-    if (typeof from === 'number' && typeof to === 'number' && /^(score|discipline|stats)\./.test(path) && !path.endsWith('.possession')) result[path] = count(number(current) - (to - from));
+    // Possession and the shootout total depend on another field: both go back, or neither does.
+    if (typeof from === 'number' && typeof to === 'number' && /^(score|discipline|stats)\./.test(path) && !/\.(possession|penalties\w+)$/.test(path)) result[path] = count(number(current) - (to - from));
     else if (equal(current, to)) result[path] = from;
   }
   if (time.length) {

@@ -97,21 +97,6 @@ body:has(.tv-overlay-root:not(.tv-overlay-preview)) { background: transparent; }
 .tv-lineup-list > span { display: flex; gap: 18px; align-items: center; padding: 12px 0; border-top: 1px solid #ffffff20; font-size: 23px; min-width: 0; }
 .tv-lineup-list > span > b { flex: 0 0 44px; padding: 6px 0; text-align: center; color: var(--accent-tv); background: #ffffff08; font-weight: 800; }
 .tv-lineup-list > span > span { overflow-wrap: anywhere; }
-/* Commercial ribbon remains inside title-safe margins. */
-.tv-sponsor-ribbon { position: absolute; left: 96px; bottom: 64px; width: 1728px; height: 152px; display: grid; grid-template-columns: 200px minmax(0, 1fr) 440px; align-items: center; background: var(--sponsor-bg, #101720); color: var(--sponsor-text, #fff); border-top: 3px solid var(--sponsor-accent, #e0b84d); box-shadow: 0 8px 25px #0003; animation: tv-enter 300ms ease-out both; }
-.tv-sponsor-logo { display: grid; place-items: center; padding: 16px 24px; height: 100%; border-right: 1px solid #ffffff25; }
-.tv-sponsor-logo img { width: 145px; height: 96px; }
-.tv-sponsor-logo b { font-size: 44px; font-weight: 650; }
-.tv-sponsor-copy { padding: 12px 28px; min-width: 0; }
-.tv-sponsor-copy > span { display: block; font-size: 12px; letter-spacing: .15em; color: var(--sponsor-accent, #e0b84d); }
-.tv-sponsor-copy strong { display: block; margin-top: 5px; font-size: 29px; font-weight: 650; }
-.tv-sponsor-copy b { display: block; margin-top: 4px; font-size: 20px; font-weight: 400; }
-.tv-sponsor-copy p { margin-top: 4px; font-size: 17px; }
-.tv-sponsor-copy strong, .tv-sponsor-copy b, .tv-sponsor-copy p { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
-.tv-sponsor-details { display: grid; gap: 8px; border-left: 1px solid #ffffff25; padding: 12px 24px; }
-.tv-sponsor-detail { display: grid; grid-template-columns: 90px minmax(0, 1fr); gap: 10px; align-items: center; }
-.tv-sponsor-detail span { font-size: 10px; letter-spacing: .08em; opacity: .7; }
-.tv-sponsor-detail b { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 17px; font-weight: 500; }
 @keyframes tv-enter { from { opacity: 0; translate: 0 12px; } to { opacity: 1; translate: 0 0; } }
 .tv-overlay-preview *, .tv-overlay-preview *::before, .tv-overlay-preview *::after { animation: none !important; }
 @media (prefers-reduced-motion: reduce) { .tv-overlay-root * { animation: none !important; } }

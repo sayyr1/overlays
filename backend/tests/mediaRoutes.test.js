@@ -5,6 +5,10 @@ import jwt from 'jsonwebtoken';
 import router from '../routes/media.js';
 import SportsAdmin from '../models/SportsAdmin.js';
 import MediaAsset from '../models/MediaAsset.js';
+import OverlayState from '../models/OverlayState.js';
+import Sponsor from '../models/Sponsor.js';
+import Tournament from '../models/Tournament.js';
+import { obsAudio } from '../services/obsAudioService.js';
 import cloudinary from '../utils/cloudinary.js';
 
 test('media endpoints require admin auth and registration trusts provider metadata, not client URLs', async t => {
@@ -32,4 +36,35 @@ test('media endpoints require admin auth and registration trusts provider metada
   assert.equal(created.duration, 5);
   const invalid = await fetch(`${base}/media`, { method: 'POST', headers, body: JSON.stringify({ kind: 'video', publicId: 'outside-library/file' }) });
   assert.equal(invalid.status, 400);
+});
+
+test('each advertising action takes its own piece of the brand', async t => {
+  const previous = process.env.JWT_SECRET;
+  process.env.JWT_SECRET = 'local-advertising-test';
+  t.after(() => { if (previous === undefined) delete process.env.JWT_SECRET; else process.env.JWT_SECRET = previous; });
+  const id = '012345678901234567890123', motion = 'a'.repeat(24), video = 'b'.repeat(24);
+  const brand = { _id: 'c'.repeat(24), name: 'Marca', active: true, phone: '099 000 0000', mediaMotion: motion, mediaVideo: video, logo: { secureUrl: '/logo.png' }, assignments: [{ tournament: id, confirmed: true, active: true, order: 0, durationSeconds: 12 }] };
+  t.mock.method(SportsAdmin, 'findById', async () => ({ _id: id, active: true }));
+  t.mock.method(Tournament, 'exists', async () => true);
+  t.mock.method(Tournament, 'findById', async () => null);
+  t.mock.method(Sponsor, 'find', () => ({ lean: async () => [brand] }));
+  t.mock.method(MediaAsset, 'findById', asset => ({ lean: async () => ({ kind: 'video', duration: asset === motion ? 6 : 20, width: 1920, height: 1080, secureUrl: `/${asset === motion ? 'motion' : 'ad'}.webm` }) }));
+  t.mock.method(OverlayState, 'findOne', () => ({ lean: async () => null }));
+  t.mock.method(obsAudio, 'notify', async () => {});
+  let deck;
+  t.mock.method(OverlayState, 'findOneAndUpdate', async (_, update) => { deck = update.$set.sponsorDeck; return { revision: 1 }; });
+  const app = express(); app.use(express.json()); app.use(router);
+  app.use((error, req, res, next) => res.status(error.status || 500).json({ message: error.message }));
+  const server = app.listen(0, '127.0.0.1');
+  await new Promise(resolve => server.once('listening', resolve));
+  t.after(() => new Promise(resolve => server.close(resolve)));
+  const headers = { Authorization: `Bearer ${jwt.sign({ sub: id }, process.env.JWT_SECRET)}`, 'Content-Type': 'application/json' };
+  const send = async body => (await fetch(`http://127.0.0.1:${server.address().port}/tournaments/${id}/sponsors/control`, { method: 'POST', headers, body: JSON.stringify(body) })).status;
+  for (const [action, sequence, kind, duration] of [['logos', 'logos', 'logo', 12], ['ads', 'ads', 'video', 20], ['manual_logo', 'ads', 'logo', 12], ['manual_motion', 'ads', 'motion', 6], ['manual_video', 'ads', 'video', 20]]) {
+    assert.equal(await send({ action, sponsorId: brand._id }), 200);
+    assert.deepEqual([deck[sequence].items[0].kind, deck[sequence].items[0].duration], [kind, duration], action);
+  }
+  assert.equal(await send({ action: 'manual_motion' }), 400);
+  brand.mediaMotion = null;
+  assert.equal(await send({ action: 'manual_motion', sponsorId: brand._id }), 400);
 });

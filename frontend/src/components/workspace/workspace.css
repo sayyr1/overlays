@@ -309,6 +309,9 @@ body:has(.ws,.login-screen,.remote-shell,.console-shell,.loading) { background:#
 .remote-shell button { padding:0 8px; border:0; box-shadow:none; background:var(--c-s3); color:var(--c-text); font-size:14px; letter-spacing:0; text-transform:none; }
 .remote-shell .remote-score-grid article > div button { min-height:48px; font-size:22px; background:var(--c-s2); color:var(--c-text); }
 .remote-shell .remote-goal { min-height:64px; font-size:18px; font-weight:700; }
+.remote-shell .remote-score-grid div .remote-goal { min-height:64px; font-size:16px; background:var(--c-s3); }
+.remote-shell .remote-score-grid div .remote-goal-confirm { background:var(--c-text); color:var(--c-bg); }
+.remote-shell .remote-score-grid .c-kicks { justify-content:center; min-height:20px; }
 .remote-shell :is(.remote-goal-confirm,.remote-start,.remote-pause),.remote-shell .remote-actions :is(.remote-start,.remote-pause) { background:var(--c-text); color:var(--c-bg); }
 .remote-shell :is(.remote-danger,.danger) { background:var(--c-air-bg); color:var(--c-air-text); box-shadow:inset 0 0 0 1px var(--c-air); }
 .remote-shell .remote-stats b { font-size:15px; color:var(--c-text); }

@@ -5,6 +5,7 @@ import { sponsorPlayback } from '../../utils/sponsorPlayback';
 import { clockText } from '../../utils/matchClock';
 import { eventName } from '../../utils/eventNames';
 import { cueWarning, mediaOnAir, previewSnapshot } from '../../utils/previewSnapshot';
+import { inShootout, shootoutOf } from '../../utils/shootout';
 import useObsStatus from './useObsStatus';
 import useWideConsole from './useWideConsole';
 import { HoldPad, Monitor, Pad, Sheet } from './ConsoleParts';
@@ -27,7 +28,7 @@ const teamOf = (match, side) => match?.[`${side}Team`];
 const short = (team, fallback) => team?.code || team?.shortName || team?.name || fallback;
 const liveGraphic = (graphic, now) => graphic && (!graphic.expiresAt || new Date(graphic.expiresAt).getTime() > now) ? graphic : null;
 
-export default function ProductionConsole({ tournament, tournaments, general, snapshot, matches, overlayOnline, apiOnline, notice, sponsors, sponsorsLoading, events, deck, cues, selectedCue, actions, api, stats, replayPanel, audioPanel, createdLink, onReload, onConfigure, onNavigate, onSelectEvent, onCopyOutput, onCopyRemote, onLogout }) {
+export default function ProductionConsole({ tournament, tournaments, general, snapshot, matches, overlayOnline, apiOnline, notice, sponsors, sponsorsLoading, events, deck: allGraphics, cues, selectedCue, actions, api, stats, replayPanel, audioPanel, createdLink, onReload, onConfigure, onNavigate, onSelectEvent, onCopyOutput, onCopyRemote, onLogout }) {
   const wide = useWideConsole();
   const [selectedScreen, setScreen] = useState('live');
   // The wide layout always shows the keys, so its side panel opens on the main task instead.
@@ -56,6 +57,11 @@ export default function ProductionConsole({ tournament, tournaments, general, sn
   }, []);
 
   const match = snapshot?.match;
+  // In the shootout a goal would change the match score: every goal key registers a kick instead.
+  const penalties = inShootout(match);
+  const shootout = shootoutOf(match);
+  const goalName = penalties ? 'Penal' : 'Gol';
+  const deck = penalties ? allGraphics.map(item => item[0] === 'gol' ? ['gol', goalName, item[2]] : item) : allGraphics;
   const graphics = snapshot?.graphics || {};
   const layers = { main: liveGraphic(graphics.main, now), temporary: liveGraphic(graphics.temporary, now), lower: liveGraphic(graphics.lowerThird, now) };
   const offline = online === false || apiOnline === false;
@@ -73,7 +79,7 @@ export default function ProductionConsole({ tournament, tournaments, general, sn
   const undoable = events.find(event => event.reversible !== false && !event.undoneAt);
   const preview = useMemo(() => previewSnapshot(snapshot, selectedCue), [snapshot, selectedCue]);
   const labels = Object.fromEntries(deck.map(item => [item[0], item[1]]));
-  const graphicNames = { presentacion: 'Presentación', resultado_final: 'Resultado final', ...Object.fromEntries(presets), ...labels };
+  const graphicNames = { presentacion: 'Presentación', resultado_final: 'Resultado final', penal: 'Penal anotado', penalty_missed: 'Penal fallado', ...Object.fromEntries(presets), ...labels };
   const adsOn = playback.active && playback.mode === 'ads';
   const logosOn = playback.active && playback.mode === 'logos';
   const teamLabel = (side, fallback) => wide ? teamOf(match, side)?.shortName || teamOf(match, side)?.name || fallback : short(teamOf(match, side), fallback);
@@ -114,6 +120,7 @@ export default function ProductionConsole({ tournament, tournaments, general, sn
     if (!extra && layerOf(type)) return hideLayer(layerOf(type));
     const queued = cues.find(cue => cue.type === type);
     if (queued) return selectedCue?.id === queued.id ? actions.removeCue(queued.id) : actions.selectCue(queued.id);
+    if (type === 'gol' && penalties) return goal();
     if (['gol', 'yellow_card', 'red_card', 'rotulo_jugador'].includes(type)) return actions.pick({ type, label, queueItem: item });
     return actions.addCue([type, label, layer], undefined, extra);
   };
@@ -122,12 +129,12 @@ export default function ProductionConsole({ tournament, tournaments, general, sn
     if (layer) return hideLayer(layer);
     return prepare([`scene:${scene.id}`, scene.label, 'scene'], { scene });
   };
-  const goal = side => actions.pick({ type: 'gol', label: 'Gol', team: teamOf(match, side)?.id || teamOf(match, side)?._id });
+  const goal = side => actions.pick({ type: penalties ? 'penal' : 'gol', label: goalName, team: teamOf(match, side)?.id || teamOf(match, side)?._id });
   const prepareCard = (type, side) => actions.pick({ type, label: labels[type], team: teamOf(match, side)?.id || teamOf(match, side)?._id, queueItem: deck.find(item => item[0] === type) });
 
   const stateText = { air: 'Al aire', active: 'Activo', preview: 'En previa' };
   const deckPad = type => ({ id: type, zone: 'graphics', label: labels[type], icon: graphicIcons[type] || 'graphics', state: stateOf(type), detail: stateText[stateOf(type)], press: () => prepare(deck.find(item => item[0] === type)) });
-  const goalPad = side => ({ id: `goal_${side}`, zone: 'match', label: `Gol ${teamLabel(side, side === 'home' ? 'local' : 'visitante')}`, name: side === 'home' ? 'Gol local' : 'Gol visitante', image: teamOf(match, side) && teamCrest(teamOf(match, side)), icon: 'match', press: () => goal(side) });
+  const goalPad = side => ({ id: `goal_${side}`, zone: 'match', label: `${goalName} ${teamLabel(side, side === 'home' ? 'local' : 'visitante')}`, name: side === 'home' ? 'Gol local' : 'Gol visitante', detail: penalties && shootout ? shootout[side].taken ? `${shootout[side].scored} de ${shootout[side].taken}` : 'Sin cobros' : '', image: teamOf(match, side) && teamCrest(teamOf(match, side)), icon: 'match', press: () => goal(side) });
   const activeState = on => on ? live ? 'air' : 'active' : '';
   const obsReady = Boolean(obs?.connected);
   // The label says what the next tap does. The small text is only for states, amounts and what else changes.
@@ -153,7 +160,7 @@ export default function ProductionConsole({ tournament, tournaments, general, sn
   ];
   // One reason per group instead of the same text on every blocked key.
   const zoneHints = {
-    match: match ? 'el gol se confirma' : 'sin partido activo',
+    match: !match ? 'sin partido activo' : penalties && !graphics.scoreboardVisible ? 'marcador oculto, la tanda no se ve' : `el ${goalName.toLowerCase()} se confirma`,
     graphics: general || match ? 'pasan por Previa' : 'sin partido activo',
     ads: 'sale al tocar',
     obs: homePending ? 'esperando respuesta' : obs && !obsReady ? 'sin conexión' : '',
@@ -178,7 +185,7 @@ export default function ProductionConsole({ tournament, tournaments, general, sn
   const matchEffects = match
     ? [matchOnAir.length && `${live ? 'Se quita del aire' : 'Se quita de la salida'}: ${matchOnAir.join(', ')}.`, cues.length && 'Se vacía la cola de gráficos.', 'El nuevo sale al aire cuando inicies su reloj o emitas un gráfico.'].filter(Boolean)
     : live && graphics.scoreboardVisible ? ['El marcador saldrá al aire al activarlo.'] : [];
-  const matchStatus = !match ? '' : match.clock?.running ? (!wide && shortPeriods[match.clock.period]) || match.clock.period : match.status && match.status !== 'en_vivo' ? matchStates[match.status] : 'En pausa';
+  const matchStatus = !match ? '' : shootout ? `Penales ${shootout.home.scored}-${shootout.away.scored}` : match.clock?.running ? (!wide && shortPeriods[match.clock.period]) || match.clock.period : match.status && match.status !== 'en_vivo' ? matchStates[match.status] : 'En pausa';
   const adsLength = adVideos.map(brand => assets.find(item => item._id === brand.mediaVideo)?.duration);
   const adsTotal = adsLength.length && adsLength.every(value => value > 0) ? Math.round(adsLength.reduce((sum, value) => sum + value, 0)) : 0;
   const showTake = wide || (screen !== 'ads' && screen !== 'replay' && (screen !== 'match' || selectedCue));
@@ -189,7 +196,7 @@ export default function ProductionConsole({ tournament, tournaments, general, sn
   const side = <div className="c-side">
     {(wide || ['live', 'graphics'].includes(screen)) && <div className="c-monitors"><Monitor kind="preview" label={selectedCue?.label} snapshot={preview} empty="Elige un gráfico" onOpen={() => setSheet('zoom')} /><Monitor kind="program" live={live} label={snapshot ? wide ? airNames.join(', ') || 'Limpio' : airLabel : ''} snapshot={snapshot} empty="Esperando estado" onOpen={() => setSheet('zoom')} /></div>}
     {!wide && !['live', 'graphics', 'ads'].includes(screen) && <div className={`c-air ${live && airNames.length ? 'is-air' : ''}`}><b>{live ? 'Al aire' : 'Sin salida'}</b><span>{airNames.join(', ') || 'Limpio'}</span></div>}
-    {!general && snapshot && (wide || screen !== 'match') && <div className="c-matchbar">{match ? <button type="button" className="c-score" aria-label={`Abrir partido. ${teamOf(match, 'home')?.name || 'Local'} ${match.score?.home || 0}, ${teamOf(match, 'away')?.name || 'Visitante'} ${match.score?.away || 0}`} onClick={() => go('match')}>
+    {!general && snapshot && (wide || screen !== 'match') && <div className="c-matchbar">{match ? <button type="button" className="c-score" aria-label={`Abrir partido. ${teamOf(match, 'home')?.name || 'Local'} ${match.score?.home || 0}, ${teamOf(match, 'away')?.name || 'Visitante'} ${match.score?.away || 0}${shootout ? `. ${matchStatus}` : ''}`} onClick={() => go('match')}>
       {teamOf(match, 'home') && <img src={teamCrest(teamOf(match, 'home'))} alt="" />}<span>{teamLabel('home', 'LOC')}</span><strong>{match.score?.home || 0} - {match.score?.away || 0}</strong><span>{teamLabel('away', 'VIS')}</span>{teamOf(match, 'away') && <img src={teamCrest(teamOf(match, 'away'))} alt="" />}
       <time>{clockText(match.clock, now)}<small>{matchStatus}</small></time></button> : <p className="c-none">Sin partido activo</p>}
       <button type="button" className={match ? 'c-change' : 'c-commit'} onClick={openMatches}>{match ? 'Cambiar partido' : 'Activar partido'}</button></div>}
@@ -208,7 +215,7 @@ export default function ProductionConsole({ tournament, tournaments, general, sn
   const adButtons = <><button type="button" aria-pressed={playback.mode === 'logos'} disabled={locked || !adLogos.length} onClick={() => sendAd('logos')}>Rotar {adLogos.length} {adLogos.length === 1 ? 'logo' : 'logos'}</button><button type="button" disabled={locked || !adVideos.length} onClick={() => sendAd('ads')}>Tanda, {adVideos.length} {adVideos.length === 1 ? 'video' : 'videos'}{adsTotal ? ` ${Math.floor(adsTotal / 60)}:${String(adsTotal % 60).padStart(2, '0')}` : ''}</button></>;
   const history = <section aria-label="Acciones recientes"><h2 className="c-title">Acciones recientes {!chosen.includes('undo') && <button type="button" disabled={locked || !undoable} onClick={() => run('undo', actions.undo)}>Deshacer</button>}</h2>
     {events.length ? <ul className="c-history">{events.slice(0, 7).map(event => <li key={event._id}><span>{eventName(event, graphicNames)}{event.undoneAt ? ' (deshecho)' : ''}</span><b>{event.minute ?? 0}′</b></li>)}</ul> : <p className="c-hint">Aún no hay acciones en este partido.</p>}
-    <p className="c-keys" aria-label="Atajos de teclado">{shortcuts.map(([key, label]) => <span key={key}><kbd>{key}</kbd> {label}</span>)}</p></section>;
+    <p className="c-keys" aria-label="Atajos de teclado">{shortcuts.map(([key, label]) => <span key={key}><kbd>{key}</kbd> {label === 'Gol' ? goalName : label}</span>)}</p></section>;
   const body = <main className="c-body" key={screen}>
     {screen === 'live' && keys}
     {screen === 'match' && <><ConsoleMatch snapshot={snapshot} now={now} locked={locked} control={control} setClock={setClock} onGoal={goal} onCard={prepareCard} stats={stats} skip={wide ? chosen : undefined} onSwitch={wide ? undefined : openMatches} />{wide && match && history}</>}
